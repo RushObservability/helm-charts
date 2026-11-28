@@ -152,7 +152,7 @@ services:
   # Receives OTLP traces, metrics, and logs. The demo applications use gRPC;
   # other local applications can use the published gRPC or HTTP ports.
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.164.0
+    image: otel/opentelemetry-collector-contrib:0.165.0
     profiles: [telemetry, demo, all]
     environment:
       RUSH_API_ENDPOINT: http://query-api:8080
