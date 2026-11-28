@@ -1,6 +1,6 @@
 # metrics-agent
 
-![Version: 0.1.8](https://img.shields.io/badge/Version-0.1.8-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.3](https://img.shields.io/badge/AppVersion-0.1.3-informational?style=flat-square)
+![Version: 0.1.13](https://img.shields.io/badge/Version-0.1.13-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.6](https://img.shields.io/badge/AppVersion-0.1.6-informational?style=flat-square)
 
 Cluster-wide metric collection from Prometheus and VictoriaMetrics CRDs.
 
@@ -64,6 +64,7 @@ Kubernetes: `>=1.27.0-0`
 | podSecurityContext.runAsUser | int | `65532` |  |
 | podSecurityContext.seccompProfile.type | string | `"RuntimeDefault"` |  |
 | precedence | object | `{"enabled":true}` | The VictoriaMetrics Operator's Prometheus converter must be enabled with VM_ENABLEDPROMETHEUSCONVERTEROWNERREFERENCES=true. See README.md. |
+| rbac.admissionPolicy.enabled | bool | `true` | The agent patches VictoriaMetrics scrape objects cluster-wide, but only to set the ignore-prometheus-updates annotation and remove ownerReferences. On Kubernetes 1.30+ this installs a ValidatingAdmissionPolicy that denies any other change by the agent's ServiceAccount, so a leaked token cannot rewrite a scrape spec or add an owner that makes the garbage collector delete the object. Skipped when the cluster does not serve admissionregistration.k8s.io/v1 ValidatingAdmissionPolicy or precedence is disabled. |
 | rbac.create | bool | `true` |  |
 | replicaCount | int | `1` | The controller is intentionally single-replica until leader election is implemented. The deployment template rejects values other than one. |
 | resources.limits.cpu | string | `"200m"` |  |
@@ -77,6 +78,8 @@ Kubernetes: `>=1.27.0-0`
 | rushRemoteWrite.interval | string | `"15s"` |  |
 | rushRemoteWrite.tenant | string | `""` | Optional tenant name/id routing hint. It never authorizes access; the ingest-only bearer key must already belong to this tenant. |
 | rushRemoteWrite.url | string | `""` |  |
+| scrape.allowedNamespaces | list | `[]` | Namespaces whose Prometheus and VictoriaMetrics scrape objects may create targets. Empty means every namespace the agent can see. |
+| scrape.allowedTargetNamespaces | list | `["*"]` | Namespaces that ServiceMonitor, PodMonitor and their VM equivalents may point at. "*" scrapes every scrape object in the cluster, including Probe, ScrapeConfig, VMProbe and VMScrapeConfig. Empty keeps each monitor inside its own namespace and reads Probe and ScrapeConfig objects only from allowedNamespaces. |
 | scrape.enabled | bool | `true` |  |
 | scrape.interval | string | `"15s"` |  |
 | scrape.timeout | string | `"10s"` |  |
@@ -104,8 +107,8 @@ Kubernetes: `>=1.27.0-0`
 | sreMetrics.discovery.namespace | string | `""` |  |
 | sreMetrics.discovery.serviceName | string | `""` |  |
 | sreMetrics.enabled | bool | `false` | Explicitly enable authenticated collection from the optional SRE agent. |
-| sreMetrics.tokenSecret.key | string | `"sre-agent-internal-token"` |  |
-| sreMetrics.tokenSecret.name | string | `""` | Stack installs default to <release>-bootstrap. Override for external Secrets. |
+| sreMetrics.tokenSecret.key | string | `"sre-agent-metrics-token"` |  |
+| sreMetrics.tokenSecret.name | string | `""` | Stack installs default to <release>-sre-metrics. Override for external Secrets. |
 | sreMetrics.url | string | `""` | Stack installs default to http://<release>-sre-agent:8081/metrics. |
 | status.livenessPath | string | `"/livez"` |  |
 | status.metricsPath | string | `"/metrics"` |  |

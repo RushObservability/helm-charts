@@ -40,6 +40,15 @@ scrape:
   enabled: true
   interval: 15s
   timeout: 10s
+  # -- Namespaces whose Prometheus and VictoriaMetrics scrape objects may create
+  # targets. Empty means every namespace the agent can see.
+  allowedNamespaces: []
+  # -- Namespaces that ServiceMonitor, PodMonitor and their VM equivalents may
+  # point at. "*" scrapes every scrape object in the cluster, including Probe,
+  # ScrapeConfig, VMProbe and VMScrapeConfig. Empty keeps each monitor inside its
+  # own namespace and reads Probe and ScrapeConfig objects only from
+  # allowedNamespaces.
+  allowedTargetNamespaces: ["*"]
 
 serviceAccount:
   create: true
@@ -51,6 +60,16 @@ serviceAccount:
 
 rbac:
   create: true
+  admissionPolicy:
+    # -- The agent patches VictoriaMetrics scrape objects cluster-wide, but only
+    # to set the ignore-prometheus-updates annotation and remove ownerReferences.
+    # On Kubernetes 1.30+ this installs a ValidatingAdmissionPolicy that denies
+    # any other change by the agent's ServiceAccount, so a leaked token cannot
+    # rewrite a scrape spec or add an owner that makes the garbage collector
+    # delete the object. Skipped when the cluster does not serve
+    # admissionregistration.k8s.io/v1 ValidatingAdmissionPolicy or precedence is
+    # disabled.
+    enabled: true
 
 podAnnotations: {}
 podLabels: {}
@@ -136,9 +155,9 @@ sreMetrics:
   # -- Stack installs default to http://<release>-sre-agent:8081/metrics.
   url: ""
   tokenSecret:
-    # -- Stack installs default to <release>-bootstrap. Override for external Secrets.
+    # -- Stack installs default to <release>-sre-metrics. Override for external Secrets.
     name: ""
-    key: sre-agent-internal-token
+    key: sre-agent-metrics-token
   discovery:
     # -- Scrape each ready Service endpoint with a distinct instance label.
     enabled: false
