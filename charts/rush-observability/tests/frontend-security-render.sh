@@ -23,6 +23,18 @@ for required in \
   fi
 done
 
+# A URI part on proxy_pass makes nginx forward the decoded, normalized path, so
+# an encoded "/" or ".." inside one path segment would reach a different route.
+if [[ "$(grep -cE '^ *proxy_pass ' <<<"$rendered")" != 3 ]] \
+  || [[ "$(grep -cF 'proxy_pass http://${QUERY_API_HOST};' <<<"$rendered")" != 3 ]]; then
+  echo 'frontend /api/, /auth/ and /prom/ must proxy_pass without a URI part' >&2
+  exit 1
+fi
+grep -Fq 'proxy_pass http://${QUERY_API_HOST}/metrics;' <<<"$(helm template frontend-security "$chart_dir" --set frontend.proxyQueryApiMetrics=true)" || {
+  echo 'the exact /metrics proxy must keep forwarding /metrics' >&2
+  exit 1
+}
+
 # query-api's /metrics is unauthenticated; the UI must not publish it by default.
 if grep -Fq 'location = /metrics' <<<"$rendered"; then
   echo 'frontend proxies the unauthenticated query-api /metrics by default' >&2

@@ -36,9 +36,13 @@ data:
             add_header Cache-Control "public, immutable";
         }
 
+        # No URI part on proxy_pass for the prefix locations: nginx forwards the
+        # request URI as the client sent it instead of the decoded, normalized
+        # path, so an encoded "/" or ".." inside one path segment (a service
+        # name, session id, k8s object name) cannot become a different route.
         location /api/ {
             include /etc/nginx/security-headers.conf;
-            proxy_pass http://${QUERY_API_HOST}/api/;
+            proxy_pass http://${QUERY_API_HOST};
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -48,7 +52,7 @@ data:
 
         location /auth/ {
             include /etc/nginx/security-headers.conf;
-            proxy_pass http://${QUERY_API_HOST}/auth/;
+            proxy_pass http://${QUERY_API_HOST};
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -58,7 +62,7 @@ data:
 
         location /prom/ {
             include /etc/nginx/security-headers.conf;
-            proxy_pass http://${QUERY_API_HOST}/prom/;
+            proxy_pass http://${QUERY_API_HOST};
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -67,7 +71,8 @@ data:
         }
         {{- if .Values.frontend.proxyQueryApiMetrics }}
 
-        # query-api serves /metrics without authentication.
+        # query-api serves /metrics without authentication. The exact match keeps
+        # the URI part so query-api always receives /metrics.
         location = /metrics {
             include /etc/nginx/security-headers.conf;
             proxy_pass http://${QUERY_API_HOST}/metrics;
