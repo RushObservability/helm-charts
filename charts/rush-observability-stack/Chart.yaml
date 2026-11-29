@@ -1,8 +1,8 @@
 apiVersion: v2
 name: rush-observability-stack
 description: Rush Observability with optional cluster agents and telemetry collectors
-version: 0.5.12
-appVersion: "0.1.15"
+version: 0.5.13
+appVersion: "0.1.16"
 type: application
 kubeVersion: ">=1.27.0-0"
 home: https://rushobservability.com
@@ -26,7 +26,7 @@ annotations:
 dependencies:
   - name: rush-observability
     alias: rush
-    version: "0.6.6"
+    version: "0.6.7"
     repository: "file://../rush-observability"
   - name: metrics-agent
     alias: metricsAgent
