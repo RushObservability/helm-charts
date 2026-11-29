@@ -51,7 +51,7 @@ Kubernetes: `>=1.27.0-0`
 | Repository | Name | Version |
 |------------|------|---------|
 | file://../metrics-agent | metricsAgent(metrics-agent) | 0.1.13 |
-| file://../rush-observability | rush(rush-observability) | 0.6.5 |
+| file://../rush-observability | rush(rush-observability) | 0.6.6 |
 
 ## Values
 

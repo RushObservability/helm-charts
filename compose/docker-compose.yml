@@ -24,7 +24,7 @@ x-demo-profiling: &demo-profiling
 
 services:
   clickhouse:
-    image: clickhouse/clickhouse-server:26.10.3.7
+    image: clickhouse/clickhouse-server:26.10.4.207
     environment:
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-rushdev}
