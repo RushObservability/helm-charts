@@ -112,8 +112,8 @@ rush:
 
 Create both credential Secrets in the release namespace before installation.
 For a private CA, set `clickhouse.external.caSecret` to a Secret containing
-the PEM bundle under `ca.crt`. Public CA certificates use the client's bundled
-trust roots. Outside Helm, set `CLICKHOUSE_URL` to the HTTPS endpoint and
+the PEM bundle under `ca.crt`. Public CA certificates use the system trust
+store. Outside Helm, set `CLICKHOUSE_URL` to the HTTPS endpoint and
 `CLICKHOUSE_CA_FILE` to the PEM bundle path when using a private CA.
 The first identity owns migrations and writes. The second must be a different,
 SELECT-only user limited to the telemetry tables listed under
