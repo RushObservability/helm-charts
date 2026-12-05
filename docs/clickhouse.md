@@ -8,6 +8,32 @@ The examples below use `rush-observability-stack`, where core settings are
 nested under `rush`. If you install the core `rush-observability` chart, remove
 the `rush` wrapper.
 
+## TLS
+
+Rush connects to bundled ClickHouse over HTTPS on port 8443. Query API and
+its workers verify the server name and certificate using the CA mounted by
+the chart. Helm creates a per-installation certificate in
+`rushobs-clickhouse-tls` and reuses it on upgrades. The Secret is retained if
+you disable generation or uninstall the release.
+
+To use your own certificate, set `clickhouse.tls.generateCertificate=false`
+and create `rushobs-clickhouse-tls` in the release namespace with
+`tls.crt`, `tls.key`, and `ca.crt`. Include the ClickHouse Service name in the
+certificate's DNS SANs. This also works for GitOps renderers that cannot read
+the existing Secret at template time. Restart the ClickHouse pods and Rush
+workloads after replacing the certificate or CA.
+
+For Altinity overrides, preserve the TLS entries in
+`clickhouse.clickhouse.extraPorts`, `extraVolumes` and `extraVolumeMounts`.
+If you replace the generated `extraConfig`, include the HTTPS listener and
+certificate paths from the chart helper.
+
+Use Query API v0.1.17 or later with this chart. For an existing Helm release,
+upgrade with your saved values file or `--reset-then-reuse-values` so Helm picks
+up the new defaults. If your values pin an older API image, update the pin or
+set `clickhouse.tls.enabled=false` until the API is upgraded. The bundled
+database retains its existing HTTP and native listeners for administration.
+
 ## Operator-managed
 
 Operator mode uses the bundled Altinity ClickHouse Operator. Use it in
@@ -75,6 +101,7 @@ rush:
     mode: external
     external:
       url: https://clickhouse.example:8443
+      # caSecret: rush-clickhouse-ca # If the server uses a private CA.
       credentialsSecret: rush-clickhouse-credentials
       userKey: user
       passwordKey: password
@@ -84,6 +111,10 @@ rush:
 ```
 
 Create both credential Secrets in the release namespace before installation.
+For a private CA, set `clickhouse.external.caSecret` to a Secret containing
+the PEM bundle under `ca.crt`. Public CA certificates use the client's bundled
+trust roots. Outside Helm, set `CLICKHOUSE_URL` to the HTTPS endpoint and
+`CLICKHOUSE_CA_FILE` to the PEM bundle path when using a private CA.
 The first identity owns migrations and writes. The second must be a different,
 SELECT-only user limited to the telemetry tables listed under
 `clickhouse.clickhouse.users` in the chart values.

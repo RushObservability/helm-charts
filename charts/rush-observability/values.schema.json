@@ -876,7 +876,20 @@
       "properties": {
         "enabled": { "type": "boolean" },
         "mode": { "type": "string", "enum": ["operator", "standalone", "external"] },
-        "image": { "$ref": "#/definitions/image" }
+        "image": { "$ref": "#/definitions/image" },
+        "tls": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "generateCertificate"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "generateCertificate": { "type": "boolean" }
+          }
+        },
+        "external": {
+          "type": "object",
+          "properties": { "caSecret": { "type": "string" } }
+        }
       }
     },
     "clickhouseStandalone": {
@@ -912,6 +925,7 @@
       "properties": {
         "enabled": { "type": "boolean" },
         "clickhouseConnectivity": { "type": "boolean" },
+        "clickhouseImage": { "$ref": "#/definitions/image" },
         "activeDeadlineSeconds": { "type": "integer", "minimum": 1 },
         "backoffLimit": { "type": "integer", "minimum": 0 }
       }

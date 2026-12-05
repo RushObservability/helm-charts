@@ -40,31 +40,11 @@ spec:
               {{- if .Values.frontend.proxyQueryApiMetrics }}
               wget -q -T 10 -O /dev/null "${FRONTEND_URL}/metrics"
               {{- end }}
-              {{- if .Values.helmTests.clickhouseConnectivity }}
-              wget -q -T 10 -O - \
-                --header "X-ClickHouse-User: ${CLICKHOUSE_USER}" \
-                --header "X-ClickHouse-Key: ${CLICKHOUSE_PASSWORD}" \
-                "${CLICKHOUSE_URL}/ping" | grep -q '^Ok'
-              {{- end }}
           env:
             - name: QUERY_API_URL
               value: {{ include "rush.queryApiUrl" . | quote }}
             - name: FRONTEND_URL
               value: {{ printf "http://%s:%v" (include "rush.componentName" (dict "root" . "component" "frontend")) .Values.frontend.service.port | quote }}
-            {{- if .Values.helmTests.clickhouseConnectivity }}
-            - name: CLICKHOUSE_URL
-              value: {{ include "rush.clickhouseUrl" . | quote }}
-            - name: CLICKHOUSE_USER
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "rush.clickhouseCredentialsSecret" . }}
-                  key: {{ include "rush.clickhouseUserKey" . }}
-            - name: CLICKHOUSE_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "rush.clickhouseCredentialsSecret" . }}
-                  key: {{ include "rush.clickhousePasswordKey" . }}
-            {{- end }}
           resources:
             {{- toYaml .Values.helmTests.resources | nindent 12 }}
           securityContext:
@@ -72,4 +52,37 @@ spec:
             # busybox defaults to root; run as the same unprivileged user as the spool init.
             runAsUser: 999
             runAsGroup: 999
+
+        {{- if .Values.helmTests.clickhouseConnectivity }}
+        - name: clickhouse
+          image: {{ include "rush.image" (dict "root" . "image" .Values.helmTests.clickhouseImage "defaultTag" .Values.helmTests.clickhouseImage.tag) | quote }}
+          imagePullPolicy: {{ .Values.helmTests.clickhouseImage.pullPolicy }}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              {{- if include "rush.clickhouseCaSecret" . }}
+              set -- --cacert "$CLICKHOUSE_CA_FILE"
+              {{- end }}
+              result=$(curl --fail --silent --show-error --max-time 10 "$@" \
+                --header "X-ClickHouse-User: ${CLICKHOUSE_USER}" \
+                --header "X-ClickHouse-Key: ${CLICKHOUSE_PASSWORD}" \
+                --data-binary 'SELECT 1' "$CLICKHOUSE_URL")
+              test "$result" = 1
+          env:
+            {{- include "rush.clickhouseWriteEnv" . | nindent 12 }}
+          {{- with (include "rush.clickhouseCaMount" .) }}
+          volumeMounts:
+            {{- . | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.helmTests.resources | nindent 12 }}
+          securityContext:
+            {{- include "rush.hardenedContainerSecurityContext" . | nindent 12 }}
+            runAsUser: 999
+            runAsGroup: 999
+        {{- with (include "rush.clickhouseCaVolume" .) }}
+      volumes:
+        {{- . | nindent 8 }}
+        {{- end }}
+        {{- end }}
 {{- end }}

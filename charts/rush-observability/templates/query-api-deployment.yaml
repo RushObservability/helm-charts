@@ -231,6 +231,9 @@ spec:
             {{- end }}
           {{- include "rush.extraEnvFrom" (dict "root" . "workload" .Values.queryApi) | nindent 10 }}
           volumeMounts:
+            {{- with (include "rush.clickhouseCaMount" .) }}
+            {{- . | nindent 12 }}
+            {{- end }}
             - name: rush-config
               mountPath: /etc/rush
               readOnly: true
@@ -261,6 +264,9 @@ spec:
             {{- include "rush.httpProbe" (dict "probe" .Values.queryApi.probes.liveness "port" "http") | nindent 12 }}
           {{- end }}
       volumes:
+        {{- with (include "rush.clickhouseCaVolume" .) }}
+        {{- . | nindent 8 }}
+        {{- end }}
         - name: runtime-tmp
           emptyDir:
             sizeLimit: 256Mi
