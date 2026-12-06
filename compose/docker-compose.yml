@@ -1,8 +1,7 @@
 name: rush-local
 
-# Local Rush stack. The three unprofiled services are the minimum product:
-# ClickHouse, query-api, and the frontend. Optional services use Compose
-# profiles so `docker compose up` stays small and predictable.
+# The default stack runs ClickHouse, Query API, and the frontend. Init
+# services prepare TLS and spool volumes. Optional services use Compose profiles.
 
 x-demo-app: &demo-app
   image: ghcr.io/rushobservability/example-app:0.1.2
@@ -23,8 +22,22 @@ x-demo-profiling: &demo-profiling
   DEMO_DB_CPU_MS: ${DEMO_DB_CPU_MS:-8}
 
 services:
+  clickhouse-tls-init:
+    image: clickhouse/clickhouse-server:26.10.4.207
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/usr/local/bin/clickhouse-tls-init.sh"]
+    network_mode: none
+    volumes:
+      - ./config/clickhouse-tls-init.sh:/usr/local/bin/clickhouse-tls-init.sh:ro
+      - clickhouse_tls:/var/lib/clickhouse-tls
+      - clickhouse_ca:/var/lib/clickhouse-ca
+    restart: "no"
+
   clickhouse:
     image: clickhouse/clickhouse-server:26.10.4.207
+    depends_on:
+      clickhouse-tls-init:
+        condition: service_completed_successfully
     environment:
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-rushdev}
@@ -32,10 +45,13 @@ services:
       CLICKHOUSE_READ_PASSWORD: ${CLICKHOUSE_READ_PASSWORD:-rush-local-read-password}
     volumes:
       - clickhouse_data:/var/lib/clickhouse
+      - clickhouse_tls:/etc/clickhouse-server/rush-tls:ro
+      - ./config/clickhouse-tls.xml:/etc/clickhouse-server/config.d/rush-tls.xml:ro
       - ./config/clickhouse-local-storage.xml:/etc/clickhouse-server/config.d/rush-local-storage.xml:ro
       - ./config/clickhouse-security.xml:/etc/clickhouse-server/config.d/rush-security.xml:ro
       - ./config/clickhouse-users.xml:/etc/clickhouse-server/users.d/rush-read-user.xml:ro
     ports:
+      - "127.0.0.1:${CLICKHOUSE_HTTPS_PORT:-8443}:8443"
       - "127.0.0.1:${CLICKHOUSE_HTTP_PORT:-8123}:8123"
       - "127.0.0.1:${CLICKHOUSE_NATIVE_PORT:-9000}:9000"
     ulimits:
@@ -45,7 +61,11 @@ services:
     healthcheck:
       test:
         - CMD-SHELL
-        - clickhouse-client --user "$$CLICKHOUSE_USER" --password "$$CLICKHOUSE_PASSWORD" --query 'SELECT 1'
+        - >-
+          wget -qO /dev/null --timeout=3
+          --ca-certificate=/etc/clickhouse-server/rush-tls/ca.crt https://localhost:8443/ping
+          && clickhouse-client --user "$$CLICKHOUSE_USER" --password "$$CLICKHOUSE_PASSWORD"
+          --query 'SELECT 1'
       interval: 3s
       timeout: 5s
       retries: 40
@@ -67,9 +87,10 @@ services:
     restart: "no"
 
   query-api:
-    image: ghcr.io/rushobservability/query-api:0.1.15
+    image: ghcr.io/rushobservability/query-api:0.1.17
     environment:
-      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_URL: https://clickhouse:8443
+      CLICKHOUSE_CA_FILE: /etc/rush-clickhouse-ca/ca.crt
       CLICKHOUSE_DATABASE: observability
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-rushdev}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-rush-local-clickhouse-password}
@@ -101,6 +122,7 @@ services:
       SRE_AGENT_INTERNAL_TOKEN: ${SRE_AGENT_INTERNAL_TOKEN:-rush-local-sre-agent-internal-token}
       RUST_LOG: ${RUSH_API_LOG:-rush_api=info,tower_http=info}
     volumes:
+      - clickhouse_ca:/etc/rush-clickhouse-ca:ro
       - rush_spool:/var/lib/rush/spool
       - rush_audit_spool:/var/lib/rush/audit-spool
     ports:
@@ -303,5 +325,7 @@ services:
 
 volumes:
   clickhouse_data:
+  clickhouse_tls:
+  clickhouse_ca:
   rush_spool:
   rush_audit_spool:

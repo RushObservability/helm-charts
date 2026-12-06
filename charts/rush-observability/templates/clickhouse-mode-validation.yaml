@@ -14,6 +14,9 @@ files that only carry the disabled defaults still install; enabling one fails. *
 {{- fail "enterprise.license and enterprise.kubernetesAccess were removed; licensed add-ons are coming soon. Delete the enterprise block from your values." -}}
 {{- end -}}
 {{- end -}}
+{{- if and (eq .Values.clickhouse.mode "external") .Values.clickhouse.external.caSecret (not (hasPrefix "https://" .Values.clickhouse.external.url)) -}}
+{{- fail "clickhouse.external.caSecret requires an https:// external ClickHouse URL" -}}
+{{- end -}}
 {{- if and (eq .Values.clickhouse.mode "external") .Values.clickhouse.enabled -}}
 {{- fail "clickhouse.enabled must be false when clickhouse.mode=external; the external mode does not deploy the bundled ClickHouse chart" -}}
 {{- end -}}

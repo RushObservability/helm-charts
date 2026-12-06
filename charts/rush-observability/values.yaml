@@ -95,8 +95,15 @@ clickhouse:
   # -- Deployment strategy: operator (default), standalone (one StatefulSet), or
   # external (use an existing ClickHouse endpoint and Secret).
   mode: operator
+  tls:
+    # -- Use verified HTTPS for Rush connections to bundled ClickHouse.
+    enabled: true
+    # -- Set false to supply the rushobs-clickhouse-tls Secret yourself.
+    generateCertificate: true
   external:
     url: "" # e.g. https://clickhouse.example:8443
+    # -- Optional Secret containing ca.crt for a private CA. Public CAs need no Secret.
+    caSecret: ""
     credentialsSecret: "" # migration/write identity
     userKey: user
     passwordKey: password
@@ -106,6 +113,26 @@ clickhouse:
     readUserKey: user
     readPasswordKey: password
   clickhouse:
+    podSecurityContext:
+      fsGroup: 101
+      fsGroupChangePolicy: OnRootMismatch
+    # These lists are consumed by Altinity. Keep these entries if extending them.
+    extraPorts:
+      - name: https
+        containerPort: 8443
+    extraVolumes:
+      - name: rush-clickhouse-tls
+        secret:
+          secretName: rushobs-clickhouse-tls
+          optional: true # Allows clickhouse.tls.enabled=false.
+          defaultMode: 288 # 0440
+          items:
+            - {key: tls.crt, path: tls.crt}
+            - {key: tls.key, path: tls.key}
+    extraVolumeMounts:
+      - name: rush-clickhouse-tls
+        mountPath: /etc/clickhouse-server/rush-tls
+        readOnly: true
     defaultUser:
       password_secret_name: "rushobs-clickhouse-credentials"
       allowExternalAccess: true # allow connections from other pods
@@ -487,7 +514,7 @@ queryApi:
     repository: ghcr.io/rushobservability/query-api
     # -- Query API release.
     # @default -- see values.yaml
-    tag: "0.1.15"
+    tag: "0.1.17"
     digest: "" # sha256:<64 hex chars>; takes precedence over tag
     pullPolicy: IfNotPresent
   # -- Deployment keeps the existing single-pod claim names. Use StatefulSet for
@@ -899,18 +926,19 @@ clickhouseStandalone:
   tolerations: []
   affinity: {}
   topologySpreadConstraints: []
-# -- Native `helm test` connectivity checks. Jobs are created only as Helm test
-# hooks and use the query-api image, which already contains curl.
-
 # ========================================================================
 # helmTests  —  changed: Rarely
 #  `helm test` connectivity checks.
 # ========================================================================
-# -- Native `helm test` connectivity checks. Jobs are created only as Helm test
-# hooks and use the query-api image, which already contains curl.
+# -- Run app and ClickHouse connectivity checks with `helm test`.
 helmTests:
   enabled: true
   clickhouseConnectivity: true
+  clickhouseImage:
+    repository: curlimages/curl
+    tag: "8.21.0"
+    digest: ""
+    pullPolicy: IfNotPresent
   activeDeadlineSeconds: 180
   backoffLimit: 1
   resources:

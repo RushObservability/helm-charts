@@ -56,6 +56,10 @@ app.kubernetes.io/component: {{ .component }}
 {{- define "rush.clickhouseWriteEnv" -}}
 - name: CLICKHOUSE_URL
   value: {{ include "rush.clickhouseUrl" . | quote }}
+{{- if include "rush.clickhouseCaSecret" . }}
+- name: CLICKHOUSE_CA_FILE
+  value: /etc/rush-clickhouse-ca/ca.crt
+{{- end }}
 - name: CLICKHOUSE_USER
   valueFrom:
     secretKeyRef:
@@ -433,8 +437,37 @@ CHI service clickhouse-<CHI name>; the standalone StatefulSet uses the same name
 {{- define "rush.clickhouseUrl" -}}
 {{- if eq .Values.clickhouse.mode "external" -}}
 {{- required "clickhouse.external.url is required when clickhouse.mode=external" .Values.clickhouse.external.url -}}
+{{- else if .Values.clickhouse.tls.enabled -}}
+https://{{ include "rush.clickhouseService" . }}:8443
 {{- else -}}
 http://{{ include "rush.clickhouseService" . }}:8123
+{{- end -}}
+{{- end -}}
+
+{{- define "rush.clickhouseCaSecret" -}}
+{{- if eq .Values.clickhouse.mode "external" -}}
+{{- .Values.clickhouse.external.caSecret | default "" -}}
+{{- else if .Values.clickhouse.tls.enabled -}}
+rushobs-clickhouse-tls
+{{- end -}}
+{{- end -}}
+
+{{- define "rush.clickhouseCaVolume" -}}
+{{- with (include "rush.clickhouseCaSecret" .) -}}
+- name: clickhouse-ca
+  secret:
+    secretName: {{ . | quote }}
+    items:
+      - key: ca.crt
+        path: ca.crt
+{{- end -}}
+{{- end -}}
+
+{{- define "rush.clickhouseCaMount" -}}
+{{- if include "rush.clickhouseCaSecret" . -}}
+- name: clickhouse-ca
+  mountPath: /etc/rush-clickhouse-ca
+  readOnly: true
 {{- end -}}
 {{- end -}}
 
@@ -504,10 +537,21 @@ through `tpl`. Reads `.Values.global.storage` (shared with subcharts via global)
 .Values.clickhouse is already the server block. Standalone mode renders it from
 this chart, where the same settings live one level down in clickhouse.clickhouse. */ -}}
 {{- $ch := .Values.clickhouse -}}
+{{- $tls := .Values.tls -}}
 {{- if kindIs "map" (get $ch "clickhouse") -}}
+{{- $tls = $ch.tls -}}
 {{- $ch = get $ch "clickhouse" -}}
 {{- end -}}
 <clickhouse>
+  {{- if and $tls $tls.enabled }}
+  <https_port>8443</https_port>
+  <openSSL>
+    <server>
+      <certificateFile>/etc/clickhouse-server/rush-tls/tls.crt</certificateFile>
+      <privateKeyFile>/etc/clickhouse-server/rush-tls/tls.key</privateKeyFile>
+    </server>
+  </openSSL>
+  {{- end }}
   <!-- Required for the per-query rush_tenant_id row-policy setting. This helper
        is rendered into config.d in both operator and standalone modes. -->
   <custom_settings_prefixes>rush_</custom_settings_prefixes>

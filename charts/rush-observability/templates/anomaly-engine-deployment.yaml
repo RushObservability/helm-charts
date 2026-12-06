@@ -58,6 +58,9 @@ spec:
             {{- end }}
           {{- include "rush.extraEnvFrom" (dict "root" . "workload" .Values.anomalyEngine) | nindent 10 }}
           volumeMounts:
+            {{- with (include "rush.clickhouseCaMount" .) }}
+            {{- . | nindent 12 }}
+            {{- end }}
             - name: rush-config
               mountPath: /etc/rush
               readOnly: true
@@ -69,6 +72,9 @@ spec:
           securityContext:
             {{- include "rush.hardenedContainerSecurityContext" . | nindent 12 }}
       volumes:
+        {{- with (include "rush.clickhouseCaVolume" .) }}
+        {{- . | nindent 8 }}
+        {{- end }}
         - name: rush-config
           configMap:
             name: {{ include "rush.fullname" . }}-rush-config

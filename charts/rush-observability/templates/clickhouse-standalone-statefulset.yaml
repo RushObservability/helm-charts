@@ -12,6 +12,11 @@ metadata:
 spec:
   type: {{ .Values.clickhouse.service.type | default "ClusterIP" }}
   ports:
+    {{- if .Values.clickhouse.tls.enabled }}
+    - name: https
+      port: 8443
+      targetPort: https
+    {{- end }}
     - name: http
       port: 8123
       targetPort: http
@@ -86,6 +91,11 @@ spec:
           image: {{ include "rush.image" (dict "root" . "image" .Values.clickhouse.image "defaultTag" .Chart.AppVersion) | quote }}
           imagePullPolicy: {{ .Values.clickhouse.image.pullPolicy }}
           ports:
+            {{- if .Values.clickhouse.tls.enabled }}
+            - name: https
+              containerPort: 8443
+              protocol: TCP
+            {{- end }}
             - name: http
               containerPort: 8123
               protocol: TCP
@@ -111,6 +121,11 @@ spec:
                   key: password
           {{- include "rush.extraEnvFrom" (dict "root" . "workload" .Values.clickhouseStandalone) | nindent 10 }}
           volumeMounts:
+            {{- if .Values.clickhouse.tls.enabled }}
+            - name: clickhouse-tls
+              mountPath: /etc/clickhouse-server/rush-tls
+              readOnly: true
+            {{- end }}
             - name: data
               mountPath: /var/lib/clickhouse
             - name: logs
@@ -166,6 +181,15 @@ spec:
             {{- include "rush.httpProbe" (dict "probe" .Values.clickhouseStandalone.probes.liveness "port" "http") | nindent 12 }}
           {{- end }}
       volumes:
+        {{- if .Values.clickhouse.tls.enabled }}
+        - name: clickhouse-tls
+          secret:
+            secretName: rushobs-clickhouse-tls
+            defaultMode: 288 # 0440
+            items:
+              - {key: tls.crt, path: tls.crt}
+              - {key: tls.key, path: tls.key}
+        {{- end }}
         - name: config
           configMap:
             name: {{ include "rush.fullname" . }}-clickhouse-standalone

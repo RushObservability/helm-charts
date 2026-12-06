@@ -125,7 +125,8 @@ Every published port binds to `127.0.0.1`.
 |---|---|---|
 | 5173 | Frontend | `RUSH_FRONTEND_PORT` |
 | 8080 | Query API | `RUSH_API_PORT` |
-| 8123 | ClickHouse HTTP | `CLICKHOUSE_HTTP_PORT` |
+| 8443 | ClickHouse HTTPS | `CLICKHOUSE_HTTPS_PORT` |
+| 8123 | ClickHouse HTTP for local administration | `CLICKHOUSE_HTTP_PORT` |
 | 4317 | OTLP gRPC | `OTLP_GRPC_PORT` |
 | 4318 | OTLP HTTP | `OTLP_HTTP_PORT` |
 | 3000 | Demo gateway | `DEMO_GATEWAY_PORT` |
@@ -136,6 +137,19 @@ Set overrides inline or in a `.env` file beside the compose file. Copy
 
 ```bash
 RUSH_FRONTEND_PORT=8090 docker compose --profile demo up -d
+```
+
+## ClickHouse TLS
+
+Compose creates a certificate and trusts its CA for Query API's connection to
+ClickHouse over HTTPS. It keeps the certificate in named volumes across
+restarts. If you run Query API on the host against this stack, copy the public
+CA and set these variables before starting it.
+
+```bash
+docker compose cp clickhouse:/etc/clickhouse-server/rush-tls/ca.crt ./clickhouse-ca.crt
+export CLICKHOUSE_URL=https://localhost:8443
+export CLICKHOUSE_CA_FILE="$PWD/clickhouse-ca.crt"
 ```
 
 ## Image versions

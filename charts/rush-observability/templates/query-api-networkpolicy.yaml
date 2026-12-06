@@ -59,6 +59,8 @@ spec:
         - protocol: TCP
           port: 8123
         - protocol: TCP
+          port: 8443
+        - protocol: TCP
           port: 9000
     {{- if .Values.queryApi.integrations.sreAgent.enabled }}
     - to:
@@ -141,6 +143,8 @@ spec:
       ports:
         - protocol: TCP
           port: 8123
+        - protocol: TCP
+          port: 8443
         - protocol: TCP
           port: 9000
     {{- if .Values.queryApi.networkPolicy.allowExternalHttpsEgress }}

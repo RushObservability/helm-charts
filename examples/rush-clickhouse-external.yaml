@@ -26,6 +26,7 @@ clickhouse:
   mode: external
   external:
     url: https://clickhouse.example:8443
+    # caSecret: clickhouse-ca # For a private CA, store the PEM bundle under ca.crt.
     credentialsSecret: rush-clickhouse-credentials
     userKey: user
     passwordKey: password
