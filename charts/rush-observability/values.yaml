@@ -300,7 +300,7 @@ clickhouse:
       affinity: {}
       image:
         repository: alpine/k8s
-        tag: "1.37.2"
+        tag: "1.37.3"
         pullPolicy: IfNotPresent
     # -- Name applied to the operator's resources (Deployment/pod, RBAC, Secret,
     # ServiceMonitor, dashboards). Without this, the Altinity subchart names them
