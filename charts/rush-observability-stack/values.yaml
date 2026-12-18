@@ -20,6 +20,11 @@ rush:
         lookbackSecs: 300
       secrets:
         existingSecret: ""
+        # -- Secret with a dedicated bearer token for Query API /metrics.
+        # Use a Query API release with scrape authentication. Never reuse an ingest key.
+        metricsTokenSecret:
+          name: ""
+          key: token
       retention:
         defaults:
           metricsDays: 30
@@ -33,6 +38,10 @@ rush:
           dryRun: false
     integrations:
       sreAgent:
+        # -- Verified HTTPS endpoint for Query API requests to the agent in production.
+        url: ""
+        # -- Verified HTTPS endpoint for the agent to call Query API in production.
+        queryApiUrl: ""
         # -- Optional investigation service. Provider credentials remain in Query API;
         # the agent receives only short-lived requests and its internal token.
         enabled: false

@@ -71,8 +71,8 @@ data:
         }
         {{- if .Values.frontend.proxyQueryApiMetrics }}
 
-        # query-api serves /metrics without authentication. The exact match keeps
-        # the URI part so query-api always receives /metrics.
+        # Forward the scraper's own authorization header. Never inject a
+        # shared bearer token into the public frontend proxy.
         location = /metrics {
             include /etc/nginx/security-headers.conf;
             proxy_pass http://${QUERY_API_HOST}/metrics;

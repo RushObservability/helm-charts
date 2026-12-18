@@ -1,7 +1,7 @@
 apiVersion: v2
 name: rush-observability
 description: Core Rush observability platform with Query API, frontend, anomaly processing, and ClickHouse
-version: 0.6.7
+version: 0.6.8
 appVersion: 0.1.17
 type: application
 kubeVersion: ">=1.25.0-0"

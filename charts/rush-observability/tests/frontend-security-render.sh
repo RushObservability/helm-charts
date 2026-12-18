@@ -35,15 +35,28 @@ grep -Fq 'proxy_pass http://${QUERY_API_HOST}/metrics;' <<<"$(helm template fron
   exit 1
 }
 
-# query-api's /metrics is unauthenticated; the UI must not publish it by default.
+# The frontend must not publish the scrape path by default.
 if grep -Fq 'location = /metrics' <<<"$rendered"; then
   echo 'frontend proxies the unauthenticated query-api /metrics by default' >&2
   exit 1
 fi
-grep -Fq 'wget -q -T 10 -O /dev/null "${QUERY_API_URL}/metrics"' <<<"$rendered" || {
-  echo 'helm test must scrape query-api /metrics directly' >&2
+if grep -Fq '/metrics"' <<<"$rendered"; then
+  echo 'production connectivity tests must not require anonymous scraping' >&2
   exit 1
-}
+fi
+dev="$(helm template frontend-security "$chart_dir")"
+grep -Fq 'wget -q -T 10 -O /dev/null "${QUERY_API_URL}/metrics"' <<<"$dev"
+if helm template frontend-security "$chart_dir" --set queryApi.image.tag=0.1.18 --set queryApi.config.secrets.metricsTokenSecret.name=scraper >/dev/null 2>&1; then
+  echo 'accepted a scraper secret with an image that ignores it' >&2
+  exit 1
+fi
+private="$(helm template frontend-security "$chart_dir" --set queryApi.image.tag=security-test --set queryApi.config.secrets.metricsTokenSecret.name=scraper --set queryApi.config.secrets.metricsTokenSecret.key=api-token)"
+grep -A4 'name: RUSH_QUERY_API_METRICS_TOKEN' <<<"$private" | grep -Fq 'key: "api-token"'
+grep -A4 'name: RUSH_QUERY_API_METRICS_TOKEN' <<<"$private" | grep -Fq 'name: "scraper"'
+if grep -Fq '/metrics"' <<<"$private"; then
+  echo 'connectivity tests must not use the scraper credential' >&2
+  exit 1
+fi
 grep -Fq 'location = /metrics' <<<"$(helm template frontend-security "$chart_dir" --set frontend.proxyQueryApiMetrics=true)" || {
   echo 'frontend.proxyQueryApiMetrics=true did not proxy /metrics' >&2
   exit 1
