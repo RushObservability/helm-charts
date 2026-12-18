@@ -356,6 +356,15 @@
               "additionalProperties": false,
               "properties": {
                 "existingSecret": { "type": "string" },
+                "metricsTokenSecret": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "key"],
+                  "properties": {
+                    "name": { "type": "string", "pattern": "^$|^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$" },
+                    "key": { "type": "string", "pattern": "^[a-zA-Z0-9._-]+$" }
+                  }
+                },
                 "adminPassword": { "type": "string" },
                 "apiKeyHmacSecret": { "type": "string", "pattern": "^$|^.{32,}$" },
                 "auditHmacSecret": { "type": "string" },
@@ -570,6 +579,8 @@
               "properties": {
                 "enabled": { "type": "boolean" },
                 "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+                "url": { "type": "string", "pattern": "^$|^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$" },
+                "queryApiUrl": { "type": "string", "pattern": "^$|^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$" },
                 "internalAuthToken": { "type": "string" },
                 "service": {
                   "type": "object",

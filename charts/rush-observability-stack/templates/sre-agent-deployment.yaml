@@ -57,7 +57,13 @@ spec:
             # The agent reads telemetry and configuration through query-api.
             # It never receives ClickHouse credentials.
             - name: QUERY_API_URL
+              {{- if $sreAgent.queryApiUrl }}
+              value: {{ trimSuffix "/" $sreAgent.queryApiUrl | quote }}
+              {{- else if eq .Values.rush.queryApi.config.runtime.environment "production" }}
+              {{- fail "production requires rush.queryApi.integrations.sreAgent.queryApiUrl pointing to a trusted HTTPS endpoint" }}
+              {{- else }}
               value: {{ include "rush.stackQueryApiUrl" . | quote }}
+              {{- end }}
             {{- if $sreAgent.githubApp.enabled }}
             - name: GITHUB_APP_ID
               value: {{ required "queryApi.integrations.sreAgent.githubApp.appId is required when GitHub App access is enabled" $sreAgent.githubApp.appId | quote }}
