@@ -49,19 +49,14 @@ spec:
     - to:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: clickhouse
-              app.kubernetes.io/instance: {{ .Release.Name }}
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/component: clickhouse
-              app.kubernetes.io/instance: {{ .Release.Name }}
+              {{- if eq .Values.stridedb.mode "standalone" }}
+              {{- include "rush.selectorLabels" (dict "root" . "component" "stridedb") | nindent 14 }}
+              {{- else }}
+              app.kubernetes.io/name: stridedb
+              {{- end }}
       ports:
         - protocol: TCP
-          port: 8123
-        - protocol: TCP
-          port: 8443
-        - protocol: TCP
-          port: 9000
+          port: 9428
     {{- if .Values.queryApi.integrations.sreAgent.enabled }}
     - to:
         - podSelector:
@@ -79,19 +74,11 @@ spec:
         - protocol: TCP
           port: 443
     {{- end }}
-    {{- if .Values.queryApi.networkPolicy.allowExternalClickHouseEgress }}
+    {{- if and (eq .Values.queryApi.config.ingest.buffer.backend "object_store") (not .Values.queryApi.config.ingest.buffer.objectStore.credentialsSecret.name) }}
     - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
+        - ipBlock: { cidr: 169.254.170.23/32 }
       ports:
-        - protocol: TCP
-          port: 8123
-        - protocol: TCP
-          port: 8443
-        - protocol: TCP
-          port: 9000
-        - protocol: TCP
-          port: 9440
+        - { protocol: TCP, port: 80 }
     {{- end }}
     {{- if .Values.queryApi.networkPolicy.allowSmtpEgress }}
     - to:
@@ -134,19 +121,14 @@ spec:
     - to:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: clickhouse
-              app.kubernetes.io/instance: {{ .Release.Name }}
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/component: clickhouse
-              app.kubernetes.io/instance: {{ .Release.Name }}
+              {{- if eq .Values.stridedb.mode "standalone" }}
+              {{- include "rush.selectorLabels" (dict "root" . "component" "stridedb") | nindent 14 }}
+              {{- else }}
+              app.kubernetes.io/name: stridedb
+              {{- end }}
       ports:
         - protocol: TCP
-          port: 8123
-        - protocol: TCP
-          port: 8443
-        - protocol: TCP
-          port: 9000
+          port: 9428
     {{- if .Values.queryApi.networkPolicy.allowExternalHttpsEgress }}
     - to:
         - ipBlock:
@@ -155,19 +137,11 @@ spec:
         - protocol: TCP
           port: 443
     {{- end }}
-    {{- if .Values.queryApi.networkPolicy.allowExternalClickHouseEgress }}
+    {{- if and (eq .Values.queryApi.config.ingest.buffer.backend "object_store") (not .Values.queryApi.config.ingest.buffer.objectStore.credentialsSecret.name) }}
     - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
+        - ipBlock: { cidr: 169.254.170.23/32 }
       ports:
-        - protocol: TCP
-          port: 8123
-        - protocol: TCP
-          port: 8443
-        - protocol: TCP
-          port: 9000
-        - protocol: TCP
-          port: 9440
+        - { protocol: TCP, port: 80 }
     {{- end }}
     {{- with .Values.queryApi.networkPolicy.extraEgress }}
     {{- toYaml . | nindent 4 }}

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 chart_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-rendered="$(helm template frontend-security "$chart_dir" --set queryApi.config.runtime.environment=production --set queryApi.config.runtime.baseUrl=https://rush.example.com --set clickhouse.keeper.enabled=true)"
+rendered="$(helm template frontend-security "$chart_dir" --set queryApi.config.runtime.environment=production --set queryApi.config.runtime.baseUrl=https://rush.example.com --set queryApi.networkPolicy.allowExternalHttpsEgress=true --set stridedb.mode=external --set stridedb.url=https://db.example.test)"
 
 if grep -q 'Content-Security-Policy' <<<"$rendered"; then
   echo 'Helm must not duplicate the CSP policy baked into the frontend image' >&2

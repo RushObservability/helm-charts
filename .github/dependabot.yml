@@ -1,9 +1,7 @@
 version: 2
 
 updates:
-  # Helm chart dependencies declared in each Chart.yaml. Today that is the
-  # altinity clickhouse subchart in rush-observability; the file:// deps in
-  # rush-observability-stack are local paths and are not updatable.
+  # Stack dependencies use local file:// chart paths.
   #
   # Note this ecosystem tracks Chart.yaml dependencies, NOT the container image
   # tags pinned in values.yaml -- those still need bumping by hand.

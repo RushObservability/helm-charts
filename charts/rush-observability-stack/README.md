@@ -1,10 +1,9 @@
 # rush-observability-stack
 
-![Version: 0.5.14](https://img.shields.io/badge/Version-0.5.14-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.17](https://img.shields.io/badge/AppVersion-0.1.17-informational?style=flat-square)
+![Version: 0.6.0](https://img.shields.io/badge/Version-0.6.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: stride-dev](https://img.shields.io/badge/AppVersion-stride--dev-informational?style=flat-square)
 
-**Start here.** This is the chart most people want: it installs Rush plus a
-single-node ClickHouse, Kubernetes log collection, an OTLP endpoint, and metric
-discovery. It installs [rush-observability](../rush-observability) for you.
+The stack installs [Rush](../rush-observability) with Kubernetes log collection,
+an OTLP endpoint and metric discovery.
 
 Rush Observability with optional cluster agents and telemetry collectors
 
@@ -12,12 +11,14 @@ Rush Observability with optional cluster agents and telemetry collectors
 
 ## Quick start
 
-No values are required for an evaluation install:
+[Build the native images and prepare the Secret](../../docs/stridedb.md) first.
+The default stack includes one persistent StrideDB node.
 
 ```bash
+helm dependency build charts/rush-observability-stack
 helm upgrade --install rush \
-  oci://ghcr.io/rushobservability/helm-charts/rush-observability-stack \
-  --namespace observability --create-namespace
+  charts/rush-observability-stack \
+  --namespace observability -f values.yaml
 ```
 
 Then get the generated admin password and open the UI:
@@ -37,7 +38,7 @@ production.
 |---|---|
 | First install and login | [Getting started](../../docs/getting-started.md) |
 | Pick core vs stack | [Choose a chart](../../docs/stack.md) |
-| Operator, standalone, or external ClickHouse | [ClickHouse](../../docs/clickhouse.md) |
+| Storage and upgrades | [StrideDB](../../docs/stridedb.md) |
 | Replicas and safe rollouts | [Reliability](../../docs/reliability.md) |
 | NetworkPolicies, ingress, TLS | [Networking](../../docs/networking.md) |
 | Ingest keys, secrets, image digests | [Security](../../docs/security.md) |
@@ -51,7 +52,7 @@ Kubernetes: `>=1.27.0-0`
 | Repository | Name | Version |
 |------------|------|---------|
 | file://../metrics-agent | metricsAgent(metrics-agent) | 0.1.13 |
-| file://../rush-observability | rush(rush-observability) | 0.6.8 |
+| file://../rush-observability | rush(rush-observability) | 0.7.0 |
 
 ## Values
 
@@ -68,9 +69,7 @@ Kubernetes: `>=1.27.0-0`
 | global.rush.ingestApiKeySecret.value | string | `""` | Optional explicit key. This creates the chart-managed Secret and takes precedence over automatic generation. It is stored in release history. |
 | global.rush.queryApi.serviceName | string | `""` | Blank resolves to <release>-query-api. |
 | metricsAgent | object | `{"enabled":true,"extraLabels":{"env":"dev"},"nameOverride":"metrics-agent","rushRemoteWrite":{"allowAnonymous":false,"enabled":true,"url":""},"sreMetrics":{"discovery":{"enabled":true}}}` | Prometheus-compatible target discovery and remote write. |
-| rush | object | see values.yaml | Start here. `rush` contains the API, UI, ClickHouse, ingress, and integration settings. The stack defaults are sized for a development or evaluation cluster: standalone ClickHouse, a 20 GiB volume, and localhost access. Production examples are documented in docs/getting-started.md.  Most installations only change:   rush.queryApi, rush.clickhouse,   global.scheduling, collectors, and metricsAgent.extraLabels. |
-| rush.clickhouse.clickhouse | object | `{"markCacheSize":536870912,"resources":{"limits":{"memory":"4Gi"},"requests":{"memory":"2Gi"}},"textIndexHeaderCacheSize":268435456,"textIndexPostingsCacheSize":536870912,"textIndexTokensCacheSize":134217728,"uncompressedCacheSize":67108864}` | ClickHouse server sizing, used in standalone and operator mode. Raise the memory limit and the caches together; the caches below total about 1.4 GiB, leaving the rest of the 4Gi limit for queries and merges. |
-| rush.clickhouse.enabled | bool | `false` | Helm dependency gate. Keep false for standalone/external and set true with mode=operator. |
+| rush | object | see values.yaml | The core chart deploys a single persistent StrideDB node by default. Build the native images and create rush.stridedb.existingSecret. See docs/stridedb.md. |
 | rush.queryApi.config.secrets.metricsTokenSecret | object | `{"key":"token","name":""}` | Secret with a dedicated bearer token for Query API /metrics. Use a Query API release with scrape authentication. Never reuse an ingest key. |
 | rush.queryApi.integrations.sreAgent.enabled | bool | `false` | Optional investigation service. Provider credentials remain in Query API; the agent receives only short-lived requests and its internal token. |
 | rush.queryApi.integrations.sreAgent.queryApiUrl | string | `""` | Verified HTTPS endpoint for the agent to call Query API in production. |

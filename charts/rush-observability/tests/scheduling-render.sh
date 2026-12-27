@@ -40,59 +40,5 @@ for workload_template in templates/anomaly-engine-deployment.yaml; do
   }
 done
 
-operator_clickhouse="$(helm template scheduling "$chart_dir" \
-  --show-only charts/clickhouse/templates/chi.yaml -f "$fixture")"
-grep -Fq 'nodegroup: clickhouse' <<<"$operator_clickhouse" || {
-  echo 'operator-managed ClickHouse did not render its independent node selector' >&2
-  exit 1
-}
-if grep -Fq 'nodegroup: rush-apps' <<<"$operator_clickhouse"; then
-  echo 'operator-managed ClickHouse inherited Rush workload scheduling' >&2
-  exit 1
-fi
-
-keeper="$(helm template scheduling "$chart_dir" \
-  --show-only charts/clickhouse/templates/chk.yaml -f "$fixture")"
-grep -Fq 'key: nodegroup' <<<"$keeper" && \
-  grep -Fq '"clickhouse"' <<<"$keeper" || {
-  echo 'Keeper did not render its independent node selector' >&2
-  exit 1
-}
-if grep -Fq '"rush-apps"' <<<"$keeper"; then
-  echo 'Keeper inherited Rush workload scheduling' >&2
-  exit 1
-fi
-
-clickhouse_operator="$(helm template scheduling "$chart_dir" \
-  --show-only charts/clickhouse/charts/operator/templates/generated/Deployment-clickhouse-operator.yaml \
-  -f "$fixture")"
-grep -Fq 'nodegroup: rush-apps' <<<"$clickhouse_operator" || {
-  echo 'ClickHouse operator scheduling override was not rendered' >&2
-  exit 1
-}
-
-crd_hook="$(helm template scheduling "$chart_dir" \
-  --show-only charts/clickhouse/charts/operator/templates/hooks/crd-install-job.yaml \
-  -f "$fixture")"
-grep -Fq 'nodegroup: rush-apps' <<<"$crd_hook" || {
-  echo 'ClickHouse CRD hook scheduling override was not rendered' >&2
-  exit 1
-}
-
-standalone_clickhouse="$(helm template scheduling "$chart_dir" \
-  --show-only templates/clickhouse-standalone-statefulset.yaml \
-  --set queryApi.config.runtime.environment=development \
-  --set clickhouse.mode=standalone \
-  --set clickhouse.enabled=false \
-  --set-string global.scheduling.nodeSelector.nodegroup=rush-apps \
-  --set-string clickhouseStandalone.nodeSelector.nodegroup=clickhouse)"
-grep -Fq 'nodegroup: clickhouse' <<<"$standalone_clickhouse" || {
-  echo 'standalone ClickHouse node selector was not rendered' >&2
-  exit 1
-}
-if grep -Fq 'nodegroup: rush-apps' <<<"$standalone_clickhouse"; then
-  echo 'standalone ClickHouse inherited Rush workload scheduling' >&2
-  exit 1
-fi
 
 echo 'workload scheduling Helm renders passed'

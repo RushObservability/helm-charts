@@ -14,7 +14,8 @@ from this reference page.
 
 | Component | Default | Purpose |
 |---|---:|---|
-| Core Rush | On | Query API, frontend, anomaly processing, and ClickHouse |
+| Core Rush | On | Query API, frontend and anomaly processing |
+| StrideDB | On | Single node with persistent storage |
 | SRE agent | Off | AI-assisted investigation |
 | metrics-agent | On | Discover Prometheus/VictoriaMetrics targets and remote-write metrics |
 | OTel Collector | On | Receive OTLP traces and metrics |
@@ -50,9 +51,11 @@ rush:
     integrations:
       kubernetes:
         enabled: false
-  clickhouseStandalone:
+  stridedb:
+    mode: standalone
     persistence:
       size: 100Gi
+    existingSecret: rush-stridedb
 
 global:
   image:
@@ -140,10 +143,8 @@ defaults. Before upgrading:
 | `rush-observability.*` | `rush.*` |
 | `global.sreAgent.*` | `rush.queryApi.integrations.sreAgent.*` |
 
-The default stack now uses standalone ClickHouse, enables hybrid collection,
-and enables metrics-agent. Existing production installations should set their
-ClickHouse and collector choices explicitly in a values file. The schema
-rejects the old keys so an upgrade cannot silently discard them.
+Follow the [StrideDB cutover guide](stridedb.md) before upgrading. The chart rejects legacy storage
+keys. Explicitly set your collection mode when upgrading.
 
 ## Migrating from the old combined chart
 
@@ -151,7 +152,7 @@ Install `rush-observability-stack` with the same release name, then move values:
 
 | Old core value | Stack value |
 |---|---|
-| Core settings such as `queryApi` and `clickhouse` | `rush.queryApi`, `rush.clickhouse` |
+| Core settings | `rush.queryApi`, `rush.stridedb` |
 | `sreAgent` | `rush.queryApi.integrations.sreAgent` |
 | `infrastructure`, `argocd`, `fluxcd`, `kubernetes`, `cloudwatch` | `rush.queryApi.integrations.*` |
 | `queryApi.kubernetesAccess`, `kubernetesAccessGateway`, `enterprise` | Removed. Licensed add-ons are coming soon |

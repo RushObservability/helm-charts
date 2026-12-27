@@ -1,0 +1,92 @@
+{{- if or (hasKey .Values "clickhouse") (hasKey .Values "clickhouseStandalone") (hasKey .Values.global "storage") -}}
+{{- fail "Remove legacy ClickHouse and global.storage settings and configure stridedb before upgrading" -}}
+{{- end -}}
+{{- if and (eq .Values.stridedb.mode "standalone") .Values.stridedb.url -}}
+{{- fail "For a separate StrideDB service set stridedb.mode=external with stridedb.url" -}}
+{{- end -}}
+{{- if and (eq .Values.stridedb.mode "external") .Values.stridedb.offload.destination -}}
+{{- fail "Configure offload on the external StrideDB service" -}}
+{{- end -}}
+{{- if and (eq .Values.queryApi.config.runtime.environment "production") (not (hasPrefix "https://" (include "rush.stridedbUrl" .))) -}}
+{{- fail "Production requires HTTPS for stridedb.url" -}}
+{{- end -}}
+{{- if eq .Values.stridedb.mode "external" -}}
+{{- $url := required "stridedb.url is required for external storage" .Values.stridedb.url -}}
+{{- range $name, $client := dict "queryApi" .Values.queryApi "anomalyEngine" .Values.anomalyEngine -}}
+{{- $policy := $client.networkPolicy -}}
+{{- if and (or (eq $name "queryApi") $client.enabled) $policy.enabled (empty $policy.extraEgress) -}}
+{{- if not (or (regexMatch ":9428/?$" $url) (and $policy.allowExternalHttpsEgress (regexMatch "^https://[^/:]+(:443)?/?$" $url))) -}}
+{{- fail (printf "Configure %s.networkPolicy.extraEgress for the external StrideDB endpoint or allowExternalHttpsEgress for HTTPS on port 443" $name) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if eq .Values.stridedb.controlTokenKey .Values.stridedb.maintenanceTokenKey -}}
+{{- fail "Use distinct StrideDB control and maintenance token keys" -}}
+{{- end -}}
+{{- $buffer := .Values.queryApi.config.ingest.buffer -}}
+{{- if and (eq .Values.queryApi.config.runtime.environment "production") (eq $buffer.backend "object_store") $buffer.objectStore.endpoint (not (hasPrefix "https://" $buffer.objectStore.endpoint)) -}}
+{{- fail "production requires HTTPS for queryApi.config.ingest.buffer.objectStore.endpoint" -}}
+{{- end -}}
+{{- if hasKey .Values.queryApi.config.runtime.extraEnv "RUSH_QUERY_API_METRICS_TOKEN" -}}
+{{- fail "use queryApi.config.secrets.metricsTokenSecret instead of putting a scraper secret in extraEnv" -}}
+{{- end -}}
+{{- range $env := list .Values.queryApi.config.runtime.extraEnv .Values.anomalyEngine.env -}}
+{{- range $key, $_ := $env -}}
+{{- if or (hasPrefix "STRIDEDB_" $key) (hasPrefix "CLICKHOUSE_" $key) (eq "RUSH_STRIDEDB_SPOOL_DIR" $key) -}}
+{{- fail (printf "configure storage via stridedb values instead of overriding %s" $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if hasKey .Values.global "sreAgent" -}}
+{{- fail "global.sreAgent moved to queryApi.integrations.sreAgent" -}}
+{{- end -}}
+{{- if hasKey .Values.queryApi "kubernetesAccess" -}}
+{{- fail "queryApi.kubernetesAccess was removed; licensed add-ons are coming soon" -}}
+{{- end -}}
+{{- /* Licensed add-ons were removed from the chart until they ship. Old values
+files that only carry the disabled defaults still install; enabling one fails. */ -}}
+{{- with .Values.enterprise -}}
+{{- if or (dig "license" "enabled" false .) (dig "kubernetesAccess" "enabled" false .) -}}
+{{- fail "enterprise.license and enterprise.kubernetesAccess were removed; licensed add-ons are coming soon. Delete the enterprise block from your values." -}}
+{{- end -}}
+{{- end -}}
+{{- if and (eq .Values.queryApi.config.runtime.environment "production") (not .Values.queryApi.config.runtime.baseUrl) (not (and .Values.queryApi.ingress.enabled .Values.queryApi.ingress.frontend.enabled .Values.queryApi.ingress.frontend.host .Values.queryApi.ingress.frontend.tls.enabled)) -}}
+{{- fail "production mode requires queryApi.config.runtime.baseUrl or an enabled HTTPS frontend ingress with a host" -}}
+{{- end -}}
+{{- if not (has .Values.queryApi.config.ingest.buffer.backend (list "disk" "object_store")) -}}
+{{- fail "queryApi.config.ingest.buffer.backend must be one of: disk, object_store" -}}
+{{- end -}}
+{{- if and (gt (int .Values.queryApi.replicas) 1) (ne .Values.queryApi.config.ingest.buffer.backend "object_store") -}}
+{{- fail "queryApi replicas greater than 1 require queryApi.config.ingest.buffer.backend=object_store; pod-local disk queues are not HA" -}}
+{{- end -}}
+{{- if and (gt (int .Values.queryApi.replicas) 1) (not .Values.queryApi.drainWorker.enabled) -}}
+{{- fail "queryApi replicas greater than 1 require queryApi.drainWorker.enabled=true so exactly one worker drains the shared queue" -}}
+{{- end -}}
+{{- if and .Values.queryApi.drainWorker.enabled (ne .Values.queryApi.config.ingest.buffer.backend "object_store") -}}
+{{- fail "queryApi.drainWorker.enabled=true requires queryApi.config.ingest.buffer.backend=object_store" -}}
+{{- end -}}
+{{- if eq .Values.queryApi.config.ingest.buffer.backend "object_store" -}}
+{{- if not .Values.queryApi.config.ingest.buffer.objectStore.bucket -}}{{- fail "queryApi.config.ingest.buffer.objectStore.bucket is required when queryApi.config.ingest.buffer.backend=object_store" -}}{{- end -}}
+{{- if and .Values.queryApi.networkPolicy.enabled (not .Values.queryApi.networkPolicy.allowExternalHttpsEgress) (empty .Values.queryApi.networkPolicy.extraEgress) -}}{{- fail "object-store buffering with queryApi.networkPolicy.enabled requires allowExternalHttpsEgress=true or an explicit queryApi.networkPolicy.extraEgress rule" -}}{{- end -}}
+{{- end -}}
+{{- if .Values.queryApi.ingress.enabled -}}
+{{- if not .Values.queryApi.ingress.frontend.enabled -}}{{- fail "queryApi.ingress.enabled=true requires queryApi.ingress.frontend.enabled=true; the frontend is the canonical browser and SSO origin" -}}{{- end -}}
+{{- if not .Values.queryApi.ingress.frontend.host -}}{{- fail "queryApi.ingress.frontend.host is required when ingress is enabled" -}}{{- end -}}
+{{- if and (eq .Values.queryApi.config.runtime.environment "production") (not .Values.queryApi.config.runtime.baseUrl) (not .Values.queryApi.ingress.frontend.tls.enabled) -}}{{- fail "production ingress must enable frontend TLS or set queryApi.config.runtime.baseUrl to an explicit HTTPS origin" -}}{{- end -}}
+{{- if and .Values.queryApi.ingress.api.enabled (not .Values.queryApi.ingress.api.host) -}}{{- fail "queryApi.ingress.api.host is required when queryApi.ingress.api.enabled=true" -}}{{- end -}}
+{{- if and .Values.queryApi.ingress.api.enabled (eq .Values.queryApi.ingress.api.host .Values.queryApi.ingress.frontend.host) -}}{{- fail "queryApi.ingress.api.host must differ from queryApi.ingress.frontend.host; the frontend already proxies API paths on its own host" -}}{{- end -}}
+{{- end -}}
+{{- $anomalyImage := mergeOverwrite (deepCopy .Values.queryApi.image) (deepCopy (.Values.anomalyEngine.image | default dict)) -}}
+{{- range $image := list .Values.queryApi.image $anomalyImage -}}
+{{- if and (not $image.digest) (regexMatch "^v?[0-9]+[.][0-9]+[.][0-9]+$" $image.tag) (semverCompare "<=0.1.18" $image.tag) -}}
+{{- fail "Query API releases through 0.1.18 require ClickHouse. Use a native StrideDB build with authenticated scraping." -}}
+{{- end -}}
+{{- end -}}
+{{- if .Values.imageSecurity.requireDigests -}}
+{{- if and (eq .Values.stridedb.mode "standalone") (not .Values.stridedb.image.digest) -}}{{- fail "imageSecurity.requireDigests=true requires stridedb.image.digest" -}}{{- end -}}
+{{- if not .Values.queryApi.spoolInit.image.digest -}}{{- fail "imageSecurity.requireDigests=true requires queryApi.spoolInit.image.digest" -}}{{- end -}}
+{{- if not .Values.queryApi.image.digest -}}{{- fail "imageSecurity.requireDigests=true requires queryApi.image.digest" -}}{{- end -}}
+{{- if not .Values.frontend.image.digest -}}{{- fail "imageSecurity.requireDigests=true requires frontend.image.digest" -}}{{- end -}}
+{{- if and .Values.anomalyEngine.enabled (not $anomalyImage.digest) -}}{{- fail "imageSecurity.requireDigests=true requires a digest for the anomaly engine (inherited from queryApi.image.digest or set in anomalyEngine.image.digest)" -}}{{- end -}}
+{{- end -}}

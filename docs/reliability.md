@@ -20,11 +20,10 @@ claims. Allow space above `queryApi.config.ingest.buffer.maxBytes` and
 
 The storage driver must support writes by group 999 through Kubernetes `fsGroup`
 or pre-provisioned permissions. A non-root init container creates an app-owned
-`outbox/` under the audit volume and `queue/` under the disk ingest volume. It
-moves legacy top-level `*.json` audit records and `*.spool` ingest segments into
-those directories. It fails on duplicate names or invalid entries instead of
-overwriting them. This lets each writer set private directory permissions
-without owning the volume root. The helper image is digest-pinned and configurable under
+audit `outbox/` and a separate `queue-stridedb/` for ingest. It moves legacy
+top-level audit JSON files, rejects collisions and stops if it finds old ingest
+segments. Follow the [upgrade steps](stridedb.md) before changing storage.
+The helper image is digest-pinned and configurable under
 `queryApi.spoolInit`; include it in private registry mirrors.
 
 A PVC preserves data across pod replacement, subject to the storage driver's
@@ -36,16 +35,13 @@ is intended only for disposable tests; production disk ingest rejects this.
 ## High-availability ingest buffering
 
 When `queryApi.replicas` is greater than one, configure an S3-compatible shared
-ingest buffer, a singleton drain worker, ClickHouse Keeper, and
+ingest buffer, a singleton drain worker and
 `queryApi.workloadKind: StatefulSet`. Each API ordinal gets its own audit claim,
 so replicas can run on different nodes without sharing a ReadWriteOnce volume.
-HA needs Query API `0.1.9` or later (the chart ships `0.1.13`): it carries the
-independent audit-writer chain fix from
-[query-api PR 38](https://github.com/RushObservability/query-api/pull/38),
-creates a single bootstrap admin when replicas start together, and reads the
-ZSTD responses that ClickHouse 26.9 and later send by default.
+Use the same [StrideDB control store](stridedb.md) for every replica.
 
-Create the object-store Secret:
+Prefer workload identity. If using static credentials instead, create a Secret
+and set `queryApi.config.ingest.buffer.objectStore.credentialsSecret.name`:
 
 ```bash
 kubectl -n observability create secret generic rush-ingest-buffer \
@@ -53,7 +49,7 @@ kubectl -n observability create secret generic rush-ingest-buffer \
   --from-literal=secret-key='<secret-key>'
 ```
 
-Configure the buffer and ClickHouse Keeper:
+Configure the shared buffer with workload identity:
 
 ```yaml
 queryApi:
@@ -65,29 +61,20 @@ queryApi:
         backend: object_store
         maxBytes: 2147483648
         objectStore:
-          endpoint: "" # blank for AWS; set for MinIO, Ceph, or RustFS
+          endpoint: "" # AWS S3
           bucket: rush-ingest-buffer
           prefix: ingest/
           region: us-east-1
-          credentialsSecret:
-            name: rush-ingest-buffer
-            accessKeyKey: access-key
-            secretKeyKey: secret-key
   drainWorker:
     enabled: true
   networkPolicy:
     allowExternalHttpsEgress: true # or add a bucket-specific extraEgress rule
-
-clickhouse:
-  keeper:
-    enabled: true
 ```
 
 API pods enqueue objects but do not replay them when the worker is enabled. The
 worker has one replica and uses a `Recreate` rollout so two drainers cannot run
 during an upgrade. Its audit outbox uses a dedicated retained PVC configured by
-`queryApi.drainWorker.auditSpoolPersistence`. Credentials come only from the named
-Secret.
+`queryApi.drainWorker.auditSpoolPersistence`. Grant the worker the same S3 access.
 
 StatefulSet audit claims are named `audit-spool-<query-api-name>-<ordinal>`.
 Kubernetes retains these claims on scale-down and controller deletion. Pending
@@ -110,7 +97,7 @@ defaults and can omit required new fields. An old explicit `RollingUpdate`
 setting now needs `queryApi.rollout.strategy: Recreate` for a Deployment.
 
 Before replacing a pod from an older chart, pause incoming writes and let both
-ingest and audit queues drain while ClickHouse is healthy. Verify
+ingest and audit queues drain while the old backend is healthy. Verify
 `rush_ingest_spool_segments` and `rush_audit_outbox_events` reach zero. The old
 ingest `emptyDir`, and the old drain worker's audit
 `emptyDir`, cannot be recovered after pod deletion. If either queue cannot drain,
@@ -120,11 +107,8 @@ continuing. Merely allocating the new PVC does not migrate old `emptyDir` data.
 A normal singleton upgrade preserves the existing `<release>-query-api-audit`
 claim and creates `<release>-query-api-ingest`. The init container migrates pending
 audit records within the existing claim before the app starts. Retain a backup
-and the original audit signing keys. Rolling back to an older chart requires
-stopping the writer and moving remaining `outbox/*.json` and `queue/*.spool` back
-to their respective volume roots, without overwriting any files, because the
-older chart reads those locations. Keep the ingest PVC mounted on rollback;
-returning to the old chart's `emptyDir` discards access to that backlog.
+and the original audit signing keys. Never replay old ingest batches through
+the new writer. Keep each queue with the release that wrote it.
 
 Changing `queryApi.workloadKind` requires a maintenance window:
 
@@ -169,12 +153,11 @@ queryApi:
 
 Do not set `minAvailable: 1` on a singleton unless you intend to block
 voluntary node drains. The stack's OpenTelemetry Collector and Vector
-DaemonSets also have configurable update strategies. Standalone ClickHouse
-exposes its StatefulSet update strategy and PDB under `clickhouseStandalone`.
+DaemonSets also have configurable update strategies.
 
 ## Health probes and validation
 
-Query API, frontend, and standalone ClickHouse expose startup, readiness, and
+Query API and frontend expose startup, readiness, and
 liveness settings. The stack adds the same controls for SRE agent and
 OpenTelemetry Collector. A startup probe protects slow initialization from
 premature liveness restarts.

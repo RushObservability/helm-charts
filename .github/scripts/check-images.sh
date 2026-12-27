@@ -16,7 +16,6 @@ stack_dev=(--set rush.queryApi.config.runtime.environment=development)
 
 rendered="$(
   helm template check "$core" "${dev[@]}" --set anomalyEngine.enabled=true
-  helm template check "$core" "${dev[@]}" --set clickhouse.mode=standalone --set clickhouse.enabled=false
   helm template check "$stack" "${stack_dev[@]}" --set rush.queryApi.integrations.sreAgent.enabled=true
   cat "$root/compose/docker-compose.yml"
 )"

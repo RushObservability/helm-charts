@@ -50,8 +50,7 @@ spec:
           env:
             - name: RUSH_WORKER_METRICS_ADDR
               value: {{ ternary (printf "0.0.0.0:%v" .Values.workerMetrics.port) "" .Values.workerMetrics.enabled | quote }}
-            {{- include "rush.clickhouseWriteEnv" . | nindent 12 }}
-            {{- include "rush.clickhouseReadEnv" . | nindent 12 }}
+            {{- include "rush.stridedbEnv" . | nindent 12 }}
             - name: RUSH_CONFIG
               value: /etc/rush/rush.toml
             - name: RUSH_ENVIRONMENT
@@ -60,14 +59,12 @@ spec:
               value: {{ include "rush.effectiveBaseUrl" . | quote }}
             - name: RUSH_QUERY_API_REPLICAS
               value: {{ .Values.queryApi.replicas | quote }}
-            - name: RUSH_SSO_REPLAY_STORE
-              value: {{ .Values.queryApi.config.authentication.ssoReplayStore | quote }}
             - name: RUSH_ALLOW_ANONYMOUS_DEFAULT
               value: {{ .Values.queryApi.config.authentication.allowAnonymousDefault | quote }}
             - name: RUSH_RUN_ANOMALY_ENGINE
               value: "false"
-            - name: RUSH_SPOOL_DIR
-              value: /var/lib/rush/spool/queue
+            - name: RUSH_STRIDEDB_SPOOL_DIR
+              value: /var/lib/rush/spool/queue-stridedb
             {{- include "rush.queryApiBufferEnv" (dict "root" . "drainOnly" true) | nindent 12 }}
             - name: RUSH_AUDIT_SPOOL_DIR
               value: /var/lib/rush/audit-spool/outbox
@@ -114,9 +111,6 @@ spec:
             {{- end }}
           {{- include "rush.extraEnvFrom" (dict "root" . "workload" .Values.queryApi.drainWorker) | nindent 10 }}
           volumeMounts:
-            {{- with (include "rush.clickhouseCaMount" .) }}
-            {{- . | nindent 12 }}
-            {{- end }}
             - name: rush-config
               mountPath: /etc/rush
               readOnly: true
@@ -135,9 +129,6 @@ spec:
           securityContext:
             {{- include "rush.hardenedContainerSecurityContext" . | nindent 12 }}
       volumes:
-        {{- with (include "rush.clickhouseCaVolume" .) }}
-        {{- . | nindent 8 }}
-        {{- end }}
         - name: runtime-tmp
           emptyDir:
             sizeLimit: 256Mi

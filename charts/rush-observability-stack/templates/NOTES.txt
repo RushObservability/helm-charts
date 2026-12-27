@@ -17,6 +17,7 @@ Rush Observability is installed.
 Query API inside the cluster: {{ include "rush.stackQueryApiUrl" . }}
 
 Installed components:
+  StrideDB:           {{ .Values.rush.stridedb.mode }}
   SRE agent:          {{ ternary "yes" "no" .Values.rush.queryApi.integrations.sreAgent.enabled }}
   Metrics agent:      {{ ternary "yes" "no" .Values.metricsAgent.enabled }}
   Collector topology: {{ .Values.collectors.mode }}

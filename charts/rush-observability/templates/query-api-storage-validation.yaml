@@ -28,6 +28,15 @@
 {{- if and $stateful (not $ingest.existingClaim) -}}
 {{- $ingestClaim = printf "rush-spool-%s-0" (include "rush.queryApiServiceName" .) -}}
 {{- end -}}
+{{- if eq .Values.stridedb.mode "standalone" -}}
+{{- $dbClaim := .Values.stridedb.persistence.existingClaim | default (printf "data-%s-0" (include "rush.componentName" (dict "root" . "component" "stridedb"))) -}}
+{{- if or (and $disk $ingest.enabled (eq $dbClaim $ingestClaim)) (and $audit.enabled (eq $dbClaim $auditClaim)) (and $worker.enabled $worker.auditSpoolPersistence.enabled (eq $dbClaim $workerClaim)) -}}
+{{- fail "StrideDB must have its own persistent volume claim, separate from the Rush queues" -}}
+{{- end -}}
+{{- if and $stateful $audit.enabled (not $audit.existingClaim) (regexMatch (printf "^audit-spool-%s-[0-9]+$" (include "rush.queryApiServiceName" . | regexQuoteMeta)) $dbClaim) -}}
+{{- fail "StrideDB must not reuse a Query API ordinal's audit claim" -}}
+{{- end -}}
+{{- end -}}
 {{- if and $disk $ingest.enabled $audit.enabled (eq $ingestClaim $auditClaim) -}}
 {{- fail "ingestSpoolPersistence and auditSpoolPersistence must use different existingClaim values" -}}
 {{- end -}}
@@ -44,5 +53,17 @@ perform lookup; those operators must follow the same manual migration steps. */ 
 {{- $oldKind := ternary "Deployment" "StatefulSet" $stateful -}}
 {{- if lookup "apps/v1" $oldKind .Release.Namespace (include "rush.queryApiServiceName" .) -}}
 {{- fail (printf "changing queryApi.workloadKind from %s requires draining or preserving both outboxes and removing the old controller first; follow docs/reliability.md" $oldKind) -}}
+{{- end -}}
+{{- /* Even a --reset-values upgrade must not silently remove the previous database. */ -}}
+{{- if not .Values.stridedb.migrationPrepared -}}
+{{- with (lookup "apps/v1" $api.workloadKind .Release.Namespace (include "rush.queryApiServiceName" .)) -}}
+{{- range .spec.template.spec.containers -}}
+{{- range .env -}}
+{{- if eq .name "CLICKHOUSE_URL" -}}
+{{- fail "This release still uses ClickHouse. Drain, back up and migrate first. See docs/stridedb.md before setting stridedb.migrationPrepared=true." -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}

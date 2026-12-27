@@ -1,7 +1,7 @@
 {{ template "chart.header" . }}
 {{ template "chart.badgesSection" . }}
 
-The core Rush platform: Query API, frontend, anomaly processing, and ClickHouse.
+The core chart runs Query API, the frontend and anomaly processing against [StrideDB](../../docs/stridedb.md).
 
 > **Most people should install
 > [rush-observability-stack](../rush-observability-stack) instead**, which
@@ -14,10 +14,12 @@ The core Rush platform: Query API, frontend, anomaly processing, and ClickHouse.
 
 ## Install
 
+[Build the native Linux images and create the storage Secret](../../docs/stridedb.md) first.
+
 ```bash
 helm upgrade --install rush \
-  oci://ghcr.io/rushobservability/helm-charts/rush-observability \
-  --namespace observability --create-namespace
+  charts/rush-observability \
+  --namespace observability -f values.yaml
 ```
 
 ## The values you are most likely to change
@@ -27,7 +29,7 @@ helm upgrade --install rush \
 | `queryApi.config.runtime.environment` | `production` enables fail-closed defaults |
 | `queryApi.config.runtime.baseUrl` | Required when environment is `production` |
 | `queryApi.config.runtime.trustedProxyCidrs` | Needed for correct client IPs behind an ingress |
-| `clickhouse.*` | Operator-managed, standalone, or external — see [ClickHouse](../../docs/clickhouse.md) |
+| `stridedb.*` | Standalone storage, S3 offload or external service and credentials. See [StrideDB](../../docs/stridedb.md). |
 | `imageSecurity.requireDigests` | Recommended for production values files |
 
 Full guides are in [docs/](../../docs/); ready-made values files are in

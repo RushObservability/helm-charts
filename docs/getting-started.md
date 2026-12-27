@@ -22,12 +22,19 @@ shown below are based on them.
 
 ## Install a development stack
 
-Run the [install command in the main README](../README.md#install-on-kubernetes). It makes
-these choices for you:
+First [build the native images and prepare the StrideDB Secret](stridedb.md).
+From the chart repository, install the local stack with your values file.
+
+```bash
+helm dependency build charts/rush-observability-stack
+helm upgrade --install rush charts/rush-observability-stack -n observability -f values.yaml
+```
+
+The development configuration uses these defaults.
 
 | Setting | Choice | Why |
 |---|---|---|
-| ClickHouse | One StatefulSet with a 20 GiB volume | Fits a local or evaluation cluster and does not need the ClickHouse operator. |
+| StrideDB | One persistent node | A retained 100 GiB claim holds the database. |
 | Query API | Development mode at `http://localhost:8080` | Allows browser login through `kubectl port-forward` without public DNS or TLS. |
 | Logs | Vector DaemonSet | Sends Kubernetes container logs to Rush. |
 | Metrics | metrics-agent with `env=dev` | Discovers Prometheus-style targets and remote-writes their metrics. |
@@ -97,7 +104,7 @@ without replacing the rest of the release:
 
 ```bash
 helm upgrade rush \
-  oci://ghcr.io/rushobservability/helm-charts/rush-observability-stack \
+  charts/rush-observability-stack \
   --namespace observability \
   --reuse-values \
   --set-string metricsAgent.extraLabels.env=staging
@@ -108,27 +115,15 @@ values file in Git before you move to production.
 
 ## Storage
 
-The development install uses the cluster's default StorageClass and a 20 GiB
-ClickHouse volume. To use another class or size, add these values to your own
-values file:
-
-```yaml
-rush:
-  clickhouseStandalone:
-    persistence:
-      storageClass: fast-ssd
-      size: 100Gi
-```
-
-Changing a StatefulSet volume size later depends on the StorageClass and CSI
-driver. Choose the production size before ingesting data you plan to keep.
+See [StrideDB](stridedb.md) for storage and offload configuration.
+See [Reliability](reliability.md) for ingest and audit claims.
 
 ## Move to production
 
 Do not carry the development settings into production unchanged. At minimum:
 
 1. Use an HTTPS hostname for the UI and Query API base URL.
-2. Decide whether ClickHouse should use operator-managed or external mode.
+2. Configure a trusted HTTPS endpoint and distinct StrideDB credentials.
 3. Pin chart and container versions.
 4. Store your values file and externally managed Secrets in your deployment
    system.
@@ -140,6 +135,8 @@ A small production values file can start like this:
 ```yaml
 rush:
   queryApi:
+    networkPolicy:
+      allowExternalHttpsEgress: true
     config:
       runtime:
         environment: production
@@ -152,16 +149,10 @@ rush:
         tls:
           enabled: true
           secretName: rush-tls
-  clickhouse:
-    enabled: true
-    mode: operator
-    clickhouse:
-      persistence:
-        storageClass: fast-ssd
-        size: 500Gi
-    # Production query-api keeps SSO replay claims and engine leases in Keeper.
-    keeper:
-      enabled: true
+  stridedb:
+    mode: external
+    url: https://stridedb.example.com
+    existingSecret: rush-stridedb
 
 collectors:
   mode: hybrid
@@ -172,18 +163,17 @@ metricsAgent:
     env: production
 ```
 
-Install it with a pinned chart version:
+Install from this checkout with your native image overrides in the values file:
 
 ```bash
 helm upgrade --install rush \
-  oci://ghcr.io/rushobservability/helm-charts/rush-observability-stack \
-  --version 0.2.0 \
+  charts/rush-observability-stack \
   --namespace observability \
   --create-namespace \
   --values values-production.yaml
 ```
 
-Continue with the [ClickHouse](clickhouse.md),
+Continue with the [StrideDB](stridedb.md),
 [networking](networking.md), [security](security.md), and
 [reliability](reliability.md) guides before using this in production.
 

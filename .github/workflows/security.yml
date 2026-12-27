@@ -52,7 +52,6 @@ jobs:
             if helm dependency list "$chart" | awk 'NR > 1 && NF && $NF != "ok" { bad=1 } END { exit bad }'; then
               continue
             fi
-            helm repo add altinity https://helm.altinity.com || true
             helm dependency build "$chart"
           done
 

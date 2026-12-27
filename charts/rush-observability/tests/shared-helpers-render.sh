@@ -24,7 +24,7 @@ helm template shared-helpers "$chart_dir" \
   --set anomalyEngine.enabled=true \
   --set imageSecurity.requireDigests=true \
   --set queryApi.image.digest="$digest" \
-  --set frontend.image.digest="$digest" >/dev/null
+  --set stridedb.image.digest="$digest" --set frontend.image.digest="$digest" >/dev/null
 
 overridden_image="$(helm template shared-helpers "$chart_dir" \
   --show-only templates/anomaly-engine-deployment.yaml \

@@ -5,7 +5,7 @@
 ## Network isolation
 
 The core chart enables NetworkPolicies for Query API, frontend, anomaly engine,
-drain worker, and standalone ClickHouse. The stack adds policies for SRE agent,
+and drain worker. The stack adds policies for SRE agent,
 OpenTelemetry Collector, and Vector.
 
 Default rules allow required component traffic, DNS, and same-namespace
@@ -20,7 +20,6 @@ rush:
   queryApi:
     networkPolicy:
       allowExternalHttpsEgress: true   # OIDC/SAML, webhooks, S3 buffer
-      allowExternalClickHouseEgress: false
       allowSmtpEgress: false
       extraIngress: []                 # ingress controller or external collector
       extraEgress: []
@@ -34,9 +33,12 @@ rush:
 LLM provider traffic leaves from query-api, not the SRE agent. Allow query-api
 HTTPS egress when a configured provider is outside the cluster.
 
-External ClickHouse needs
-`allowExternalClickHouseEgress` or an explicit rule. The chart fails rendering
-when a required external service would be unreachable.
+Standalone StrideDB accepts TCP 9428 from Query API, the drain worker and
+the anomaly engine in the same release and namespace. The external-mode
+rule allows TCP 9428 to same-namespace pods labeled
+`app.kubernetes.io/name: stridedb`. For other destinations, add explicit
+`extraEgress` rules for every API and worker that contacts storage. Include
+DNS and access to the S3 and workload identity endpoints when applicable.
 
 ## Ingress and TLS
 

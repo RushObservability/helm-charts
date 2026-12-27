@@ -27,7 +27,7 @@ def run(script, *, user='999:999', success=True):
 for init in pod['initContainers']:
     volume = 'rush-spool-init-test-' + uuid.uuid4().hex
     root = init['volumeMounts'][0]['mountPath']
-    directory, extension = ('outbox', 'json') if 'audit' in init['name'] else ('queue', 'spool')
+    directory, extension = ('outbox', 'json') if 'audit' in init['name'] else ('queue-stridedb', 'spool')
     target = f'{root}/{directory}'
     filename = '0001-event.' + extension
     subprocess.run(['docker', 'volume', 'create', volume], check=True, capture_output=True)
@@ -35,6 +35,19 @@ for init in pod['initContainers']:
         # fsGroup makes the root writable by the app but does not transfer ownership.
         run(f'chown 0:999 {root}; chmod 770 {root}', user='0:0')
         run(f'printf legacy > {root}/{filename}; chmod 600 {root}/{filename}')
+        if extension == 'spool':
+            run(init['args'][0], success=False)
+            run(f'mkdir {root}/queue; mv {root}/{filename} {root}/queue/')
+            run(init['args'][0], success=False)
+            run(f'test "$(cat {root}/queue/{filename})" = legacy; rm {root}/queue/{filename}')
+            run(init['args'][0])
+            run(f'test ! -e {target}/{filename}; printf current > {target}/{filename}')
+            run(init['args'][0])
+            run(f'test "$(cat {target}/{filename})" = current; test "$(stat -c %a {target})" = 700')
+            run(f'mv {target} {root}/saved; ln -s saved {target}')
+            run(init['args'][0], success=False)
+            print('native queue preserves pending data and rejects legacy ingest records')
+            continue
         run(init['args'][0])
         run(f'''
             test "$(stat -c %u {root})" = 0

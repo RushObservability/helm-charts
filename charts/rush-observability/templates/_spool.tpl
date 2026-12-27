@@ -1,9 +1,9 @@
-{{/* Shared spec for retained spool PVCs and StatefulSet claim templates. */}}
+{{/* Shared spec for retained PVCs and StatefulSet claim templates. */}}
 {{- define "rush.queryApiHeadlessServiceName" -}}
 {{- printf "%s-query-api-headless" (include "rush.fullname" . | trunc 44 | trimSuffix "-") -}}
 {{- end -}}
 
-{{- define "rush.spoolClaimSpec" -}}
+{{- define "rush.persistentClaimSpec" -}}
 accessModes:
   {{- toYaml .accessModes | nindent 2 }}
 {{- if eq .storageClass "-" }}
@@ -22,7 +22,7 @@ Query API images may be distroless, so use a dedicated, digest-pinned helper. */
 {{- define "rush.spoolInitContainers" -}}
 {{- $spools := list (dict "name" "audit-spool" "path" "/var/lib/rush/audit-spool" "directory" "outbox" "extension" "json") -}}
 {{- if eq .Values.queryApi.config.ingest.buffer.backend "disk" -}}
-{{- $spools = append $spools (dict "name" "rush-spool" "path" "/var/lib/rush/spool" "directory" "queue" "extension" "spool") -}}
+{{- $spools = append $spools (dict "name" "rush-spool" "path" "/var/lib/rush/spool" "directory" "queue-stridedb" "extension" "spool") -}}
 {{- end -}}
 {{- range $spool := $spools }}
 - name: prepare-{{ $spool.name }}
@@ -39,6 +39,17 @@ Query API images may be distroless, so use a dedicated, digest-pinned helper. */
       fi
       mkdir -p "$target"
       chmod 700 "$target"
+      {{- if eq $spool.name "rush-spool" }}
+      if [ -L "$root/queue" ] || { [ -d "$root/queue" ] && ! [ -r "$root/queue" ]; }; then
+        echo "cannot inspect legacy ingest queue" >&2
+        exit 1
+      fi
+      for source in "$root"/*.spool "$root/queue"/*.spool; do
+        [ -e "$source" ] || [ -L "$source" ] || continue
+        echo "drain the legacy ingest queue with the previous release before upgrading" >&2
+        exit 1
+      done
+      {{- else }}
       for source in "$root"/*.{{ $spool.extension }}; do
         [ -e "$source" ] || [ -L "$source" ] || continue
         destination="$target/${source##*/}"
@@ -48,6 +59,7 @@ Query API images may be distroless, so use a dedicated, digest-pinned helper. */
         fi
         mv "$source" "$destination"
       done
+      {{- end }}
       sync
   securityContext:
     runAsUser: 999

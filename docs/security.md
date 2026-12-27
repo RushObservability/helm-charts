@@ -91,30 +91,7 @@ example, `ghcr.io/rushobservability/frontend` becomes
 `registry.example.com/rush-mirror/rushobservability/frontend`. The stack chart
 uses the same top-level value; do not place it under `rush`.
 
-This setting covers core workloads, standalone ClickHouse, the SRE agent,
-collectors, and metrics-agent. The upstream Altinity operator chart does not
-consume this value. Mirror operator-mode ClickHouse images with its repository
-values:
-
-```yaml
-rush: # Remove this level when installing the core chart directly.
-  clickhouse:
-    clickhouse:
-      image:
-        repository: registry.example.com/rush-mirror/clickhouse/clickhouse-server
-    keeper:
-      image: registry.example.com/rush-mirror/altinity/clickhouse-keeper
-    operator:
-      operator:
-        image:
-          repository: registry.example.com/rush-mirror/altinity/clickhouse-operator
-      metrics:
-        image:
-          repository: registry.example.com/rush-mirror/altinity/metrics-exporter
-      crdHook:
-        image:
-          repository: registry.example.com/rush-mirror/bitnami/kubectl
-```
+The mirror covers core workloads, the SRE agent, collectors and metrics-agent.
 
 ## Immutable production images
 
@@ -125,9 +102,14 @@ characters>` digest takes precedence over the tag.
 imageSecurity:
   requireDigests: true
 
+stridedb:
+  image:
+    repository: registry.example.com/rush/stridedb
+    digest: sha256:<storage-digest>
+
 queryApi:
   image:
-    repository: ghcr.io/rushobservability/query-api
+    repository: registry.example.com/rush/query-api
     digest: sha256:<release-digest>
 
 frontend:
@@ -239,7 +221,7 @@ and historical verification selects the key by ID.
 
 The audit outbox uses a retained 1 GiB PVC by default. StatefulSet API replicas
 each get their own claim, and the drain worker has a separate claim. It fsyncs every event
-before ordered ClickHouse delivery. `/readyz` fails and audit queue metrics rise
+before ordered StrideDB delivery. `/readyz` fails and audit queue metrics rise
 while delivery is degraded.
 
 Use `queryApi.auditSpoolPersistence.existingClaim` for an operator-owned PVC with
@@ -250,28 +232,10 @@ before changing controller kinds, scaling down, or rolling back.
 
 ## SSO replay protection
 
-In production, or with more than one Query API replica, Query API consumes SAML
-assertion IDs, OIDC transactions, and delegated SSO setup links atomically in
-ClickHouse Keeper, and keeps its engine leader leases there. Enable Keeper:
-
-```yaml
-queryApi:
-  workloadKind: StatefulSet
-  replicas: 2
-  config:
-    authentication:
-      ssoReplayStore: auto
-
-clickhouse:
-  keeper:
-    enabled: true
-```
-
-Combine these settings with the [HA ingest buffer configuration](reliability.md#high-availability-ingest-buffering).
-External ClickHouse must configure Keeper and `keeper_map_path_prefix`. Query
-API fails startup instead of using a process-local replay cache in production
-or with multiple replicas. The chart rejects production mode on standalone
-ClickHouse, and in operator mode without `clickhouse.keeper.enabled=true`.
+Query API consumes SAML assertion IDs, OIDC transactions and delegated setup
+links using atomic operations in the shared StrideDB control store. All replicas
+must point at that store. It also coordinates engine leases and ingest limits.
+See the [HA ingest buffer configuration](reliability.md#high-availability-ingest-buffering).
 
 ## Browser sessions
 
@@ -295,7 +259,7 @@ than 31 days. Invalid combinations stop Query API at startup.
 
 Administrators can inspect and revoke sessions under **Settings → Users**.
 Inventory reads, revocations, and bearer rotations are audited without storing
-tokens or token hashes. ClickHouse stores keyed HMAC digests only. The first
+tokens or token hashes. StrideDB stores keyed HMAC digests only. The first
 upgrade to keyed storage revokes legacy raw or unkeyed session rows.
 
 ## Authenticated SRE metrics

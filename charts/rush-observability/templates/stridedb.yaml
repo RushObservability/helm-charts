@@ -1,0 +1,152 @@
+{{- $db := .Values.stridedb -}}
+{{- if eq $db.mode "standalone" -}}
+{{- $ctx := dict "root" . "component" "stridedb" "workload" $db -}}
+{{- $name := include "rush.componentName" $ctx -}}
+{{- if $db.serviceAccount.create }}
+{{ include "rush.serviceAccount" $ctx }}
+---
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "rush.componentLabels" $ctx | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "rush.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: 9428
+      targetPort: http
+---
+# Only the Rush workloads that need storage can read or write telemetry.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "rush.componentLabels" $ctx | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "rush.selectorLabels" $ctx | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range $component := list "query-api" "query-api-drain-worker" "anomaly-engine" }}
+        - podSelector:
+            matchLabels:
+              {{- include "rush.selectorLabels" (dict "root" $ "component" $component) | nindent 14 }}
+        {{- end }}
+      ports:
+        - { protocol: TCP, port: 9428 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "rush.componentLabels" $ctx | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "rush.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "rush.selectorLabels" $ctx | nindent 8 }}
+        {{- with (include "rush.podLabels" $ctx) }}
+        {{- . | nindent 8 }}
+        {{- end }}
+      {{- with (include "rush.podAnnotations" $ctx) }}
+      annotations:
+        {{- . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- include "rush.workloadScheduling" $ctx | nindent 6 }}
+      {{- include "rush.podSpecOptions" $ctx | nindent 6 }}
+      serviceAccountName: {{ include "rush.serviceAccountName" $ctx }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: stridedb
+          image: {{ include "rush.image" (dict "root" . "image" $db.image) | quote }}
+          imagePullPolicy: {{ $db.image.pullPolicy }}
+          securityContext:
+            {{- include "rush.hardenedContainerSecurityContext" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 9428
+          env:
+            - name: STRIDEDB_LISTEN
+              value: "0.0.0.0:9428"
+            - name: STRIDEDB_DATA
+              value: /data/stridedb
+            - name: STRIDEDB_TENANT_BLOCKS
+              value: "true"
+            - name: STRIDEDB_RETRY_RECEIPTS
+              value: "true"
+            {{- include "rush.stridedbTokens" . | nindent 12 }}
+            {{- if $db.offload.destination }}
+            - name: OFFLOAD_DESTINATION
+              value: {{ $db.offload.destination | quote }}
+            - name: OFFLOAD_AFTER
+              value: {{ $db.offload.after | quote }}
+            {{- if $db.offload.indexes }}
+            - name: OFFLOAD_INDEXES
+              value: "true"
+            {{- end }}
+            {{- with $db.offload.region }}
+            - name: AWS_REGION
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            {{- toYaml $db.resources | nindent 12 }}
+          startupProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 180
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- if $db.persistence.existingClaim }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ $db.persistence.existingClaim | quote }}
+        {{- else }}
+  # Keep the StatefulSet default of retaining the data claim on deletion.
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        {{- include "rush.persistentClaimSpec" (dict "accessModes" (list "ReadWriteOnce") "storageClass" $db.persistence.storageClass "size" $db.persistence.size) | nindent 8 }}
+        {{- end }}
+{{- end }}

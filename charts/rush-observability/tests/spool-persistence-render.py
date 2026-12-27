@@ -9,9 +9,6 @@ STACK = CHART.parent / 'rush-observability-stack'
 HA = {
     'queryApi.workloadKind': 'StatefulSet',
     'queryApi.replicas': '3',
-    'clickhouse.mode': 'operator',
-    'clickhouse.enabled': 'true',
-    'clickhouse.keeper.enabled': 'true',
     'queryApi.config.ingest.buffer.backend': 'object_store',
     'queryApi.config.ingest.buffer.objectStore.bucket': 'test-buffer',
     'queryApi.config.ingest.buffer.objectStore.credentialsSecret.name': 'buffer-credentials',
@@ -61,7 +58,7 @@ assert volumes(api)['rush-spool']['persistentVolumeClaim']['claimName'] == 'spoo
 assert volumes(api)['audit-spool']['persistentVolumeClaim']['claimName'] == 'spool-query-api-audit'
 assert [c['name'] for c in api['spec']['template']['spec']['initContainers']] == ['prepare-audit-spool', 'prepare-rush-spool']
 default_env = {v['name']: v.get('value') for v in api['spec']['template']['spec']['containers'][0]['env']}
-assert default_env['RUSH_SPOOL_DIR'] == '/var/lib/rush/spool/queue'
+assert default_env['RUSH_STRIDEDB_SPOOL_DIR'] == '/var/lib/rush/spool/queue-stridedb'
 for name, size in [('spool-query-api-ingest', '4Gi'), ('spool-query-api-audit', '1Gi')]:
     pvc = resource(defaults, 'PersistentVolumeClaim', name)
     assert_retained(pvc, size)
@@ -157,6 +154,9 @@ render({**HA, 'queryApi.drainWorker.rollout.strategy': 'RollingUpdate',
         'queryApi.drainWorker.rollout.maxUnavailable': '0'}, rejected='drainWorker.rollout.strategy must be Recreate')
 render({
     'queryApi.config.runtime.environment': 'production',
+    'stridedb.mode': 'external',
+    'queryApi.networkPolicy.allowExternalHttpsEgress': 'true',
+    'stridedb.url': 'https://db.example.test',
     'queryApi.config.runtime.baseUrl': 'https://rush.example.test',
     'queryApi.ingestSpoolPersistence.enabled': 'false',
 }, rejected='production disk ingest requires')
@@ -188,7 +188,7 @@ stack = render(chart=STACK)
 stack_api = resource(stack, 'Deployment', 'spool-query-api')
 assert stack_api['spec']['strategy'] == {'type': 'Recreate'}
 assert volumes(stack_api)['rush-spool']['persistentVolumeClaim']['claimName'] == 'spool-query-api-ingest'
-stack_ha = render({('rush.' + key if key.startswith('queryApi.') or key.startswith('clickhouse.') else key): value
+stack_ha = render({('rush.' + key if key.startswith('queryApi.') else key): value
                    for key, value in HA.items()}, chart=STACK)
 assert set(claims(resource(stack_ha, 'StatefulSet', 'spool-query-api'))) == {'audit-spool'}
 print('spool persistence, ownership, rollout, and stack render regressions passed')

@@ -40,18 +40,3 @@ global:
         labelSelector:
           matchLabels:
             app.kubernetes.io/instance: scheduling
-
-clickhouse:
-  keeper:
-    enabled: true
-    nodeSelector:
-      nodegroup: clickhouse
-  clickhouse:
-    nodeSelector:
-      nodegroup: clickhouse
-  operator:
-    nodeSelector:
-      nodegroup: rush-apps
-    crdHook:
-      nodeSelector:
-        nodegroup: rush-apps

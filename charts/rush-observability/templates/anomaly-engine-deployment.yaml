@@ -46,8 +46,7 @@ spec:
           env:
             - name: RUSH_WORKER_METRICS_ADDR
               value: {{ ternary (printf "0.0.0.0:%v" .Values.workerMetrics.port) "" .Values.workerMetrics.enabled | quote }}
-            {{- include "rush.clickhouseWriteEnv" . | nindent 12 }}
-            {{- include "rush.clickhouseReadEnv" . | nindent 12 }}
+            {{- include "rush.stridedbEnv" . | nindent 12 }}
             - name: RUSH_CONFIG
               value: /etc/rush/rush.toml
             - name: RUSH_LEADER_LEASE_TTL_SECS
@@ -58,9 +57,6 @@ spec:
             {{- end }}
           {{- include "rush.extraEnvFrom" (dict "root" . "workload" .Values.anomalyEngine) | nindent 10 }}
           volumeMounts:
-            {{- with (include "rush.clickhouseCaMount" .) }}
-            {{- . | nindent 12 }}
-            {{- end }}
             - name: rush-config
               mountPath: /etc/rush
               readOnly: true
@@ -72,9 +68,6 @@ spec:
           securityContext:
             {{- include "rush.hardenedContainerSecurityContext" . | nindent 12 }}
       volumes:
-        {{- with (include "rush.clickhouseCaVolume" .) }}
-        {{- . | nindent 8 }}
-        {{- end }}
         - name: rush-config
           configMap:
             name: {{ include "rush.fullname" . }}-rush-config

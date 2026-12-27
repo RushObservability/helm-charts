@@ -6,9 +6,9 @@ rush:
     integrations:
       sreAgent:
         enabled: false
-  clickhouse:
-    enabled: true
-    mode: operator
+  stridedb:
+    mode: standalone
+    existingSecret: rush-stridedb
 
 global:
   image:

@@ -7,20 +7,6 @@ metadata:
     {{- include "rush.labels" . | nindent 4 }}
 data:
   rush.toml: |
-    {{- if .Values.global.storage.s3.enabled }}
-    [storage.s3]
-    endpoint = {{ .Values.global.storage.s3.endpoint | quote }}
-    bucket = {{ .Values.global.storage.s3.bucket | quote }}
-    access_key_id = {{ .Values.global.storage.s3.access_key_id | quote }}
-    secret_access_key = {{ .Values.global.storage.s3.secret_access_key | quote }}
-    region = {{ .Values.global.storage.s3.region | quote }}
-    {{- end }}
-
-    [storage.tiering]
-    metrics_move_after_days = {{ .Values.global.storage.tiering.metrics_move_after_days }}
-    traces_move_after_days = {{ .Values.global.storage.tiering.traces_move_after_days }}
-    logs_move_after_days = {{ .Values.global.storage.tiering.logs_move_after_days }}
-
     [retention.defaults]
     metrics_days = {{ .Values.queryApi.config.retention.defaults.metricsDays }}
     traces_days = {{ .Values.queryApi.config.retention.defaults.tracesDays }}

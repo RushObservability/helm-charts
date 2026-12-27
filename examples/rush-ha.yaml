@@ -1,30 +1,8 @@
-# ──────────────────────────────────────────────────────────────────────────────
-# Rush Observability — Multi-Pod HA ClickHouse Example
-#
-# Use for:  production, high-availability requirements, large data volumes
-# Topology: 1 shard × 3 replicas + 3 ClickHouse Keeper nodes
-#           → Quorum replication: survives loss of 1 CH + 1 Keeper node
-#           → Scale to multi-shard by increasing shardsCount
-# Storage:  500 Gi per replica (3 × 500 Gi = 1.5 Ti total)
-# Resources: ~4 CPU / 16 Gi RAM per replica at peak ingest
-#
-# Pre-requisites:
-#   • Kubernetes with RBAC permissions for the bundled Altinity ClickHouse Operator
-#   • At least 3 schedulable nodes (anti-affinity spreads pods)
-#   • A StorageClass that supports ReadWriteOnce (most CSI drivers)
-#   • An S3-compatible bucket and a Secret for the shared ingest buffer:
-#       kubectl create secret generic rush-ingest-buffer \
-#         --from-literal=access-key='<access-key>' \
-#         --from-literal=secret-key='<secret-key>'
-#
-# Deploy:
-#   helm install rushobs \
-#     oci://ghcr.io/rushobservability/helm-charts/rush-observability \
-#     -f examples/rush-ha.yaml \
-#     --set clickhouse.clickhouse.defaultUser.password_secret_name=my-ch-secret
-# ──────────────────────────────────────────────────────────────────────────────
+stridedb:
+  mode: external
+  url: https://storage.example.com
+  existingSecret: rush-stridedb
 
-# ── Rush components ───────────────────────────────────────────────────────────
 queryApi:
   workloadKind: StatefulSet # one retained audit PVC per API ordinal
   replicas: 2   # run 2 query-api pods for HA; sit behind a ClusterIP load balancer
@@ -35,12 +13,12 @@ queryApi:
       buffer:
         backend: object_store
         objectStore:
-          endpoint: ""             # blank for AWS; set for MinIO/Ceph/RustFS
+          endpoint: ""             # AWS S3
           bucket: your-rush-ingest-buffer
           prefix: ingest/
           region: us-east-1
           credentialsSecret:
-            name: rush-ingest-buffer
+            name: ""  # EKS Pod Identity
             accessKeyKey: access-key
             secretKeyKey: secret-key
     retention:
@@ -84,102 +62,3 @@ frontend:
     enabled: true
     type: minAvailable
     value: 1
-# ── ClickHouse — 1 shard × 3 replicas with ClickHouse Keeper ─────────────────
-clickhouse:
-  enabled: true
-  mode: operator
-
-  # ── Server pods ─────────────────────────────────────────────────────────────
-  # The Altinity dependency reads topology, storage, and resources only under
-  # clickhouse.clickhouse; the chart rejects these keys one level up.
-  clickhouse:
-    # shardsCount:   number of independent data shards
-    #                1 = all data on every replica (pure replication, max redundancy)
-    #                2 = data split across 2 shards, each replicated 3×
-    shardsCount: 1
-    replicasCount: 3   # 3 replicas per shard — quorum survives 1 failure
-
-    defaultUser:
-      # Name of a Kubernetes Secret with key "password" holding the CH password.
-      # Create it before installing:
-      #   kubectl create secret generic rushobs-clickhouse-credentials \
-      #     --from-literal=password=<your-password>
-      password_secret_name: "rushobs-clickhouse-credentials"
-      allowExternalAccess: true
-    configurationFiles:
-      rush_settings.xml: |
-        <clickhouse>
-          <custom_settings_prefixes>rush_</custom_settings_prefixes>
-        </clickhouse>
-
-    # Each replica gets its own PVC. Use a StorageClass backed by fast SSDs
-    # (gp3 on AWS, premium-ssd on Azure, pd-ssd on GCP) for best performance.
-    # Size it before the first install; growing it later resizes every PVC.
-    persistence:
-      enabled: true
-      storageClass: "gp3"   # replace with your fast StorageClass
-      size: 500Gi
-
-    # Resources per ClickHouse pod. Scale the cache sizes and memory profile in
-    # the chart values with the memory limit.
-    resources:
-      requests:
-        cpu: "2"
-        memory: 8Gi
-      limits:
-        cpu: "4"
-        memory: 16Gi
-
-    # Uncomment to hard-require CH replicas on different nodes.
-    # affinity:
-    #   podAntiAffinity:
-    #     requiredDuringSchedulingIgnoredDuringExecution:
-    #       - labelSelector:
-    #           matchLabels:
-    #             app: clickhouse
-    #         topologyKey: kubernetes.io/hostname
-
-  service:
-    type: ClusterIP
-
-  # ── ClickHouse Keeper ────────────────────────────────────────────────────────
-  # Keeper provides distributed coordination (replaces ZooKeeper).
-  # 3 Keeper replicas form a Raft quorum — survives loss of 1 node.
-  # Keeper pods are lightweight and can share nodes with CH replicas or run on
-  # dedicated small nodes.
-  keeper:
-    enabled: true
-    replicaCount: 3
-    localStorage:
-      storageClass: "gp3"   # same class as CH data; Keeper writes are small
-      size: 10Gi
-    resources:
-      cpuRequestsMs: 100
-      memoryRequestsMiB: 128Mi
-      cpuLimitsMs: 1000
-      memoryLimitsMiB: 512Mi
-
-  # operator.enabled — set to false if the Altinity ClickHouse Operator is
-  # already installed in your cluster (e.g. shared cluster-wide or managed
-  # by your platform team). Rush will still create the ClickHouseInstallation
-  # CR and the existing operator will reconcile it.
-  operator:
-    enabled: true
-
-# ── Rush storage / retention ──────────────────────────────────────────────────
-# In production, enable S3 tiering to keep ClickHouse disks lean.
-# Metrics/traces/logs older than N days are moved to object storage;
-# ClickHouse queries them transparently via the S3 disk.
-global:
-  storage:
-    s3:
-      enabled: true           # enable S3 cold-tier storage
-      endpoint: ""            # leave blank for AWS S3; set for MinIO/Ceph
-      bucket: "your-rush-bucket"
-      access_key_id: ""       # use IRSA / Workload Identity instead when possible
-      secret_access_key: ""
-      region: "us-east-1"
-    tiering:
-      metrics_move_after_days: 7
-      traces_move_after_days: 3
-      logs_move_after_days: 7

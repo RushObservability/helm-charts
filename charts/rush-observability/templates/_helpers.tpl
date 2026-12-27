@@ -59,38 +59,35 @@ app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 {{- end -}}
 
-{{/* ClickHouse writer connection environment for Rush application workloads. */}}
-{{- define "rush.clickhouseWriteEnv" -}}
-- name: CLICKHOUSE_URL
-  value: {{ include "rush.clickhouseUrl" . | quote }}
-{{- if include "rush.clickhouseCaSecret" . }}
-- name: CLICKHOUSE_CA_FILE
-  value: /etc/rush-clickhouse-ca/ca.crt
-{{- end }}
-- name: CLICKHOUSE_USER
-  valueFrom:
-    secretKeyRef:
-      name: {{ include "rush.clickhouseCredentialsSecret" . }}
-      key: {{ include "rush.clickhouseUserKey" . }}
-- name: CLICKHOUSE_PASSWORD
-  valueFrom:
-    secretKeyRef:
-      name: {{ include "rush.clickhouseCredentialsSecret" . }}
-      key: {{ include "rush.clickhousePasswordKey" . }}
+{{- define "rush.stridedbUrl" -}}
+{{- if eq .Values.stridedb.mode "standalone" -}}
+{{- printf "http://%s:9428" (include "rush.componentName" (dict "root" . "component" "stridedb")) -}}
+{{- else -}}
+{{- required "stridedb.url is required for external storage" .Values.stridedb.url -}}
+{{- end -}}
 {{- end -}}
 
-{{/* Tenant-scoped SELECT-only ClickHouse identity. */}}
-{{- define "rush.clickhouseReadEnv" -}}
-- name: CLICKHOUSE_READ_USER
+{{- define "rush.stridedbEnv" -}}
+- name: STRIDEDB_URL
+  value: {{ include "rush.stridedbUrl" . | quote }}
+{{- if eq .Values.stridedb.mode "standalone" }}
+- name: STRIDEDB_RETRY_RECEIPTS
+  value: "true"
+{{- end }}
+{{ include "rush.stridedbTokens" . }}
+{{- end -}}
+
+{{- define "rush.stridedbTokens" -}}
+- name: STRIDEDB_CONTROL_TOKEN
   valueFrom:
     secretKeyRef:
-      name: {{ include "rush.clickhouseReadCredentialsSecret" . }}
-      key: {{ include "rush.clickhouseReadUserKey" . }}
-- name: CLICKHOUSE_READ_PASSWORD
+      name: {{ .Values.stridedb.existingSecret | quote }}
+      key: {{ .Values.stridedb.controlTokenKey | quote }}
+- name: STRIDEDB_MAINTENANCE_TOKEN
   valueFrom:
     secretKeyRef:
-      name: {{ include "rush.clickhouseReadCredentialsSecret" . }}
-      key: {{ include "rush.clickhouseReadPasswordKey" . }}
+      name: {{ .Values.stridedb.existingSecret | quote }}
+      key: {{ .Values.stridedb.maintenanceTokenKey | quote }}
 {{- end -}}
 
 {{/* Baseline hardened container policy for first-party stateless workloads. */}}
@@ -106,9 +103,7 @@ Layer shared Rush-workload scheduling defaults with a component override.
 
 Maps (nodeSelector and affinity) are deep-merged, with component keys winning.
 Lists (tolerations and topologySpreadConstraints) are replaced when the
-component supplies that key. Set inheritGlobalScheduling=false on a workload to
-ignore every global scheduling default. ClickHouse is intentionally excluded;
-its operator/keeper and standalone values remain independent.
+component supplies that key. Set inheritGlobalScheduling=false to opt out.
 */}}
 {{- define "rush.workloadScheduling" -}}
 {{- $root := .root -}}
@@ -347,6 +342,7 @@ successThreshold: {{ $probe.successThreshold }}
   value: {{ $buffer.objectStore.prefix | quote }}
 - name: RUSH_BUFFER_S3_REGION
   value: {{ $buffer.objectStore.region | quote }}
+{{- if $buffer.objectStore.credentialsSecret.name }}
 - name: RUSH_BUFFER_S3_ACCESS_KEY
   valueFrom:
     secretKeyRef:
@@ -357,6 +353,7 @@ successThreshold: {{ $probe.successThreshold }}
     secretKeyRef:
       name: {{ $buffer.objectStore.credentialsSecret.name }}
       key: {{ $buffer.objectStore.credentialsSecret.secretKeyKey }}
+{{- end }}
 {{- end }}
 {{- end -}}
 
@@ -418,221 +415,4 @@ policy validation can distinguish immutable production configuration.
 {{- end -}}
 {{- printf "%s:%s" $repository $tag -}}
 {{- end -}}
-{{- end -}}
-
-{{/*
-ClickHouse service DNS name inside the cluster. The Altinity operator names the
-CHI service clickhouse-<CHI name>; the standalone StatefulSet uses the same name.
-*/}}
-{{- define "rush.clickhouseService" -}}
-{{- if eq .Values.clickhouse.mode "operator" -}}
-{{- $name := .Values.clickhouse.fullnameOverride -}}
-{{- if not $name -}}
-{{- if contains "clickhouse" .Release.Name -}}
-{{- $name = .Release.Name -}}
-{{- else -}}
-{{- $name = printf "%s-clickhouse" .Release.Name -}}
-{{- end -}}
-{{- end -}}
-{{- printf "clickhouse-%s" $name | trunc 63 | trimSuffix "-" -}}
-{{- else -}}
-{{- printf "clickhouse-%s-clickhouse" .Release.Name | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-{{- end -}}
-
-{{/* URL used by Rush workloads to reach ClickHouse. */}}
-{{- define "rush.clickhouseUrl" -}}
-{{- if eq .Values.clickhouse.mode "external" -}}
-{{- required "clickhouse.external.url is required when clickhouse.mode=external" .Values.clickhouse.external.url -}}
-{{- else if .Values.clickhouse.tls.enabled -}}
-https://{{ include "rush.clickhouseService" . }}:8443
-{{- else -}}
-http://{{ include "rush.clickhouseService" . }}:8123
-{{- end -}}
-{{- end -}}
-
-{{- define "rush.clickhouseCaSecret" -}}
-{{- if eq .Values.clickhouse.mode "external" -}}
-{{- .Values.clickhouse.external.caSecret | default "" -}}
-{{- else if .Values.clickhouse.tls.enabled -}}
-rushobs-clickhouse-tls
-{{- end -}}
-{{- end -}}
-
-{{- define "rush.clickhouseCaVolume" -}}
-{{- with (include "rush.clickhouseCaSecret" .) -}}
-- name: clickhouse-ca
-  secret:
-    secretName: {{ . | quote }}
-    items:
-      - key: ca.crt
-        path: ca.crt
-{{- end -}}
-{{- end -}}
-
-{{- define "rush.clickhouseCaMount" -}}
-{{- if include "rush.clickhouseCaSecret" . -}}
-- name: clickhouse-ca
-  mountPath: /etc/rush-clickhouse-ca
-  readOnly: true
-{{- end -}}
-{{- end -}}
-
-{{/* Secret containing ClickHouse credentials for Rush workloads. */}}
-{{- define "rush.clickhouseCredentialsSecret" -}}
-{{- if eq .Values.clickhouse.mode "external" -}}
-{{- required "clickhouse.external.credentialsSecret is required when clickhouse.mode=external" .Values.clickhouse.external.credentialsSecret -}}
-{{- else -}}
-rushobs-clickhouse-credentials
-{{- end -}}
-{{- end -}}
-
-{{- define "rush.clickhouseUserKey" -}}
-{{- if eq .Values.clickhouse.mode "external" }}{{ .Values.clickhouse.external.userKey }}{{ else }}user{{ end -}}
-{{- end -}}
-
-{{- define "rush.clickhousePasswordKey" -}}
-{{- if eq .Values.clickhouse.mode "external" }}{{ .Values.clickhouse.external.passwordKey }}{{ else }}password{{ end -}}
-{{- end -}}
-
-{{/* SELECT-only identity used for tenant-scoped telemetry reads. */}}
-{{- define "rush.clickhouseReadCredentialsSecret" -}}
-{{- if eq .Values.clickhouse.mode "external" -}}
-{{- required "clickhouse.external.readCredentialsSecret is required when clickhouse.mode=external" .Values.clickhouse.external.readCredentialsSecret -}}
-{{- else -}}
-rushobs-clickhouse-read-credentials
-{{- end -}}
-{{- end -}}
-
-{{- define "rush.clickhouseReadUserKey" -}}
-{{- if eq .Values.clickhouse.mode "external" }}{{ .Values.clickhouse.external.readUserKey }}{{ else }}user{{ end -}}
-{{- end -}}
-
-{{- define "rush.clickhouseReadPasswordKey" -}}
-{{- if eq .Values.clickhouse.mode "external" }}{{ .Values.clickhouse.external.readPasswordKey }}{{ else }}password{{ end -}}
-{{- end -}}
-
-{{/*
-Build the ClickHouse S3 disk endpoint from the single `global.storage.s3` config.
-- Custom endpoint set (MinIO/RustFS/etc.): path-style "<endpoint>/<bucket>/clickhouse/"
-- Blank endpoint (AWS native): virtual-hosted "https://<bucket>.s3.<region>.amazonaws.com/clickhouse/"
-*/}}
-{{- define "rush.s3Endpoint" -}}
-{{- $s3 := .Values.global.storage.s3 -}}
-{{- if $s3.endpoint -}}
-{{- printf "%s/%s/clickhouse/" (trimSuffix "/" $s3.endpoint) $s3.bucket -}}
-{{- else -}}
-{{- printf "https://%s.s3.%s.amazonaws.com/clickhouse/" $s3.bucket $s3.region -}}
-{{- end -}}
-{{- end -}}
-
-{{/*
-Generate the entire ClickHouse extra server config (config.d/extra_config.xml) from
-the single source of truth `global.storage.s3`. Users enable S3 tiering with only
-that block. The chart wires the ClickHouse storage_configuration (S3 disk, cache,
-and cold volume) automatically, with no hand-written XML. When s3.enabled is false,
-only the local-disk `tiered` policy is
-emitted (required so tables created with storage_policy='tiered' don't fail).
-
-Invoked from clickhouse.clickhouse.extraConfig, which the Altinity subchart renders
-through `tpl`. Reads `.Values.global.storage` (shared with subcharts via global) and
-`.Values.clickhouse.*` cache sizes (subchart-scoped).
-*/}}
-{{- define "rush.clickhouseExtraConfig" -}}
-{{- $s3 := .Values.global.storage.s3 -}}
-{{- /* Operator mode renders this inside the Altinity subchart, where
-.Values.clickhouse is already the server block. Standalone mode renders it from
-this chart, where the same settings live one level down in clickhouse.clickhouse. */ -}}
-{{- $ch := .Values.clickhouse -}}
-{{- $tls := .Values.tls -}}
-{{- if kindIs "map" (get $ch "clickhouse") -}}
-{{- $tls = $ch.tls -}}
-{{- $ch = get $ch "clickhouse" -}}
-{{- end -}}
-<clickhouse>
-  {{- if and $tls $tls.enabled }}
-  <https_port>8443</https_port>
-  <openSSL>
-    <server>
-      <certificateFile>/etc/clickhouse-server/rush-tls/tls.crt</certificateFile>
-      <privateKeyFile>/etc/clickhouse-server/rush-tls/tls.key</privateKeyFile>
-    </server>
-  </openSSL>
-  {{- end }}
-  <!-- Required for the per-query rush_tenant_id row-policy setting. This helper
-       is rendered into config.d in both operator and standalone modes. -->
-  <custom_settings_prefixes>rush_</custom_settings_prefixes>
-  <!-- KeeperMap is the linearizable one-time-claim store used by SSO when
-       query-api has multiple replicas. The engine remains unused for a
-       single-replica deployment unless queryApi.config.authentication.ssoReplayStore=keeper. -->
-  <keeper_map_path_prefix>/rush</keeper_map_path_prefix>
-  <!-- The operator's default log level is `debug`, which writes every executed
-       query (full SQL, including user search terms) to the server log as
-       `<Debug> executeQuery`. Vector tails that log back into the `logs` table,
-       so each search re-ingested its own term and became searchable. `information`
-       keeps warnings/errors but drops the per-query debug spam. Override via
-       clickhouse.clickhouse.logLevel. -->
-  <logger>
-    <level>{{ $ch.logLevel | default "information" }}</level>
-  </logger>
-  <mark_cache_size>{{ $ch.markCacheSize | int64 }}</mark_cache_size>
-  <uncompressed_cache_size>{{ $ch.uncompressedCacheSize | int64 }}</uncompressed_cache_size>
-  <!-- Text-index cache budgets (26.6+). ClickHouse defaults are 1+1+2 GiB — too
-       large next to the 2 GiB mark cache inside the 8Gi memory baseline. Queries
-       only use these global caches because the default profile (extraUsers) sets
-       use_text_index_{tokens,header,postings,dictionary}_cache=1. -->
-  <text_index_tokens_cache_size>{{ $ch.textIndexTokensCacheSize | int64 }}</text_index_tokens_cache_size>
-  <text_index_header_cache_size>{{ $ch.textIndexHeaderCacheSize | int64 }}</text_index_header_cache_size>
-  <text_index_postings_cache_size>{{ $ch.textIndexPostingsCacheSize | int64 }}</text_index_postings_cache_size>
-  <storage_configuration>
-    {{- if $s3.enabled }}
-    <disks>
-      <s3>
-        <type>s3</type>
-        <endpoint>{{ include "rush.s3Endpoint" . }}</endpoint>
-        {{- if $s3.access_key_id }}
-        <access_key_id>{{ $s3.access_key_id }}</access_key_id>
-        <secret_access_key>{{ $s3.secret_access_key }}</secret_access_key>
-        <use_environment_credentials>0</use_environment_credentials>
-        {{- else }}
-        <!-- Keyless: credentials come from the pod's IAM role (IRSA / EKS Pod Identity) -->
-        <use_environment_credentials>1</use_environment_credentials>
-        {{- end }}
-        <region>{{ $s3.region }}</region>
-        <metadata_path>/var/lib/clickhouse/disks/s3/</metadata_path>
-        <!-- Skip the startup write-test: with keyless auth the pod only has creds
-             once running as its IAM-bound SA, so a startup probe would crash-loop. -->
-        <skip_access_check>1</skip_access_check>
-      </s3>
-      <s3_cache>
-        <type>cache</type>
-        <disk>s3</disk>
-        <path>/var/lib/clickhouse/s3_cache/</path>
-        <max_size>{{ $ch.s3CacheSize | int64 }}</max_size>
-      </s3_cache>
-    </disks>
-    {{- end }}
-    <policies>
-      <tiered>
-        <volumes>
-          <!-- Hot volume MUST be named `default` so tables on the built-in `default`
-               policy can switch to `tiered` (ClickHouse requires the new policy to
-               contain a volume named `default`). -->
-          <default>
-            <disk>default</disk>
-            <max_data_part_size_bytes>1073741824</max_data_part_size_bytes>
-          </default>
-          {{- if $s3.enabled }}
-          <cold>
-            <disk>s3_cache</disk>
-          </cold>
-          {{- end }}
-        </volumes>
-        {{- if $s3.enabled }}
-        <move_factor>0.2</move_factor>
-        {{- end }}
-      </tiered>
-    </policies>
-  </storage_configuration>
-</clickhouse>
 {{- end -}}

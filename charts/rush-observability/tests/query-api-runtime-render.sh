@@ -24,7 +24,6 @@ worker="$(helm template runtime "$chart_dir" \
   --show-only templates/query-api-drain-worker-deployment.yaml \
   --set queryApi.workloadKind=StatefulSet \
   --set queryApi.replicas=3 \
-  --set clickhouse.keeper.enabled=true \
   --set queryApi.config.ingest.buffer.backend=object_store \
   --set queryApi.networkPolicy.allowExternalHttpsEgress=true \
   --set queryApi.config.ingest.buffer.objectStore.bucket=rush-buffer \

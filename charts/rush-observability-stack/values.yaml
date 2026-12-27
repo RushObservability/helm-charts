@@ -1,11 +1,5 @@
-# -- Start here. `rush` contains the API, UI, ClickHouse, ingress, and integration
-# settings. The stack defaults are sized for a development or evaluation
-# cluster: standalone ClickHouse, a 20 GiB volume, and localhost access.
-# Production examples are documented in docs/getting-started.md.
-#
-# Most installations only change:
-#   rush.queryApi, rush.clickhouse,
-#   global.scheduling, collectors, and metricsAgent.extraLabels.
+# -- The core chart deploys a single persistent StrideDB node by default.
+# Build the native images and create rush.stridedb.existingSecret. See docs/stridedb.md.
 # @default -- see values.yaml
 rush:
   queryApi:
@@ -168,36 +162,10 @@ rush:
       limits:
         cpu: 500m
         memory: 256Mi
-  clickhouse:
+  stridedb:
     mode: standalone
-    # -- Helm dependency gate. Keep false for standalone/external and set true
-    # with mode=operator.
-    enabled: false
-    fullnameOverride: ""
-    external:
-      url: ""
-      credentialsSecret: ""
-      userKey: user
-      passwordKey: password
-    # -- ClickHouse server sizing, used in standalone and operator mode. Raise the
-    # memory limit and the caches together; the caches below total about 1.4 GiB,
-    # leaving the rest of the 4Gi limit for queries and merges.
-    clickhouse:
-      resources:
-        requests:
-          memory: 2Gi
-        limits:
-          memory: 4Gi
-      markCacheSize: 536870912 # 512 MiB
-      uncompressedCacheSize: 67108864 # 64 MiB
-      textIndexTokensCacheSize: 134217728 # 128 MiB
-      textIndexHeaderCacheSize: 268435456 # 256 MiB
-      textIndexPostingsCacheSize: 536870912 # 512 MiB
-  clickhouseStandalone:
-    persistence:
-      enabled: true
-      storageClass: ""
-      size: 20Gi
+    url: ""
+    existingSecret: rush-stridedb
   imageSecurity:
     requireDigests: false
 # -- Shared Kubernetes defaults inherited by application and collector workloads.

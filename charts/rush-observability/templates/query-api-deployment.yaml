@@ -60,8 +60,7 @@ spec:
             - name: http
               containerPort: {{ .Values.queryApi.port }}
           env:
-            {{- include "rush.clickhouseWriteEnv" . | nindent 12 }}
-            {{- include "rush.clickhouseReadEnv" . | nindent 12 }}
+            {{- include "rush.stridedbEnv" . | nindent 12 }}
             - name: RUSH_CONFIG
               value: /etc/rush/rush.toml
             - name: RUSH_ENVIRONMENT
@@ -81,8 +80,6 @@ spec:
               value: {{ include "rush.trustedProxyCidrs" . | quote }}
             - name: RUSH_QUERY_API_REPLICAS
               value: {{ .Values.queryApi.replicas | quote }}
-            - name: RUSH_SSO_REPLAY_STORE
-              value: {{ .Values.queryApi.config.authentication.ssoReplayStore | quote }}
             - name: RUSH_LOGIN_ACCOUNT_LIMIT_PER_MINUTE
               value: {{ .Values.queryApi.config.authentication.loginRateLimit.accountPerMinute | quote }}
             - name: RUSH_LOGIN_IP_LIMIT_PER_MINUTE
@@ -115,8 +112,8 @@ spec:
               value: {{ .Values.queryApi.config.authentication.session.renewalIntervalSeconds | quote }}
             - name: RUSH_ALLOW_ANONYMOUS_DEFAULT
               value: {{ .Values.queryApi.config.authentication.allowAnonymousDefault | quote }}
-            - name: RUSH_SPOOL_DIR
-              value: /var/lib/rush/spool/queue
+            - name: RUSH_STRIDEDB_SPOOL_DIR
+              value: /var/lib/rush/spool/queue-stridedb
             {{- include "rush.queryApiBufferEnv" (dict "root" . "drainOnly" false) | nindent 12 }}
             - name: RUSH_AUDIT_SPOOL_DIR
               value: /var/lib/rush/audit-spool/outbox
@@ -124,7 +121,7 @@ spec:
               value: {{ .Values.queryApi.config.audit.spoolMaxBytes | int64 | quote }}
             - name: RUSH_AUDIT_HMAC_KEY_ID
               value: {{ .Values.queryApi.config.audit.keyId | quote }}
-            # Engines coordinate through Keeper leases, so running the anomaly
+            # Engines coordinate through StrideDB leases, so running the anomaly
             # engine here and in its own Deployment would also be safe; this just
             # keeps it off the API pods when that Deployment is enabled.
             - name: RUSH_RUN_ANOMALY_ENGINE
@@ -240,9 +237,6 @@ spec:
             {{- end }}
           {{- include "rush.extraEnvFrom" (dict "root" . "workload" .Values.queryApi) | nindent 10 }}
           volumeMounts:
-            {{- with (include "rush.clickhouseCaMount" .) }}
-            {{- . | nindent 12 }}
-            {{- end }}
             - name: rush-config
               mountPath: /etc/rush
               readOnly: true
@@ -273,9 +267,6 @@ spec:
             {{- include "rush.httpProbe" (dict "probe" .Values.queryApi.probes.liveness "port" "http") | nindent 12 }}
           {{- end }}
       volumes:
-        {{- with (include "rush.clickhouseCaVolume" .) }}
-        {{- . | nindent 8 }}
-        {{- end }}
         - name: runtime-tmp
           emptyDir:
             sizeLimit: 256Mi
@@ -312,12 +303,12 @@ spec:
     - metadata:
         name: rush-spool
       spec:
-        {{- include "rush.spoolClaimSpec" $ingest | nindent 8 }}
+        {{- include "rush.persistentClaimSpec" $ingest | nindent 8 }}
     {{- end }}
     {{- if and $audit.enabled (not $audit.existingClaim) }}
     - metadata:
         name: audit-spool
       spec:
-        {{- include "rush.spoolClaimSpec" $audit | nindent 8 }}
+        {{- include "rush.persistentClaimSpec" $audit | nindent 8 }}
     {{- end }}
   {{- end }}

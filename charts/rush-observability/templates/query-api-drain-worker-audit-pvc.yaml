@@ -9,5 +9,5 @@ metadata:
   annotations:
     "helm.sh/resource-policy": keep
 spec:
-  {{- include "rush.spoolClaimSpec" $persistence | nindent 2 }}
+  {{- include "rush.persistentClaimSpec" $persistence | nindent 2 }}
 {{- end }}

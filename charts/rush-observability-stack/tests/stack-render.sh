@@ -39,7 +39,7 @@ for addon in 'name: stack-sre-agent' 'name: stack-postgres-collector' 'name: sta
     exit 1
   fi
 done
-for component in 'name: stack-otel-collector' 'name: stack-vector' 'name: stack-metrics-agent' 'name: stack-clickhouse-standalone'; do
+for component in 'name: stack-otel-collector' 'name: stack-vector' 'name: stack-metrics-agent' 'name: STRIDEDB_CONTROL_TOKEN'; do
   grep -Fq "$component" <<<"$defaults" || {
     echo "default stack is missing collection component: $component" >&2
     exit 1
@@ -123,7 +123,6 @@ mirrored="$(helm template stack "$chart_dir" "${common[@]}" \
 for expected in \
   'image: "mirror.example.com/cache/rushobservability/query-api:' \
   'image: "mirror.example.com/cache/rushobservability/frontend:' \
-  'image: "mirror.example.com/cache/clickhouse/clickhouse-server:' \
   'image: "mirror.example.com/cache/rushobservability/sre-agent:' \
   'image: "mirror.example.com/cache/rushobservability/metrics-agent:' \
   'image: "mirror.example.com/cache/otel/opentelemetry-collector-contrib:' \
@@ -232,13 +231,14 @@ for expected in 'name: stack-sre-agent' 'value: "http://stack-query-api:8080"' '
     exit 1
   }
 done
-if grep -Eq 'OPENAI_API_KEY|CLICKHOUSE_URL' <<<"$(sed -n '/name: stack-sre-agent/,/---/p' <<<"$sre")"; then
-  echo "SRE-agent must not receive provider or ClickHouse credentials" >&2
+if grep -Eq 'OPENAI_API_KEY|STRIDEDB_(URL|CONTROL_TOKEN|MAINTENANCE_TOKEN)' <<<"$(sed -n '/name: stack-sre-agent/,/---/p' <<<"$sre")"; then
+  echo "SRE-agent must not receive provider or StrideDB credentials" >&2
   exit 1
 fi
 # Digest enforcement must render without the retired enterprise block.
 digest="sha256:$(printf '%064d' 0)"
 digest_args=(--set rush.imageSecurity.requireDigests=true
+  --set rush.stridedb.image.digest="$digest"
   --set rush.queryApi.image.digest="$digest" --set rush.queryApi.spoolInit.image.digest="$digest"
   --set rush.frontend.image.digest="$digest" --set collectors.otel.image.digest="$digest"
   --set collectors.vector.image.digest="$digest")
@@ -374,18 +374,6 @@ if helm template stack "$chart_dir" "${common[@]}" \
   echo 'metrics-agent rendered on an unsupported Kubernetes version' >&2
   exit 1
 fi
-
-# The default standalone ClickHouse gets the stack's 4Gi sizing and caches scaled to fit it.
-clickhouse="$(helm template stack "$chart_dir" "${common[@]}" \
-  --show-only charts/rush/templates/clickhouse-standalone-statefulset.yaml \
-  --show-only charts/rush/templates/clickhouse-standalone-configmap.yaml)"
-for expected in 'memory: 4Gi' 'memory: 2Gi' '<mark_cache_size>536870912</mark_cache_size>' \
-  '<text_index_postings_cache_size>536870912</text_index_postings_cache_size>'; do
-  grep -Fq "$expected" <<<"$clickhouse" || {
-    echo "stack ClickHouse is missing: $expected" >&2
-    exit 1
-  }
-done
 
 # Collector 0.123+ rejects service.telemetry.metrics.address; the config must use readers.
 collector="$(helm template stack "$chart_dir" "${common[@]}" --show-only templates/otel-collector-configmap.yaml)"

@@ -1,8 +1,8 @@
 apiVersion: v2
 name: rush-observability
-description: Core Rush observability platform with Query API, frontend, anomaly processing, and ClickHouse
-version: 0.6.8
-appVersion: 0.1.17
+description: Core Rush observability platform with Query API, frontend, anomaly processing, and StrideDB
+version: 0.7.0
+appVersion: "stride-dev"
 type: application
 kubeVersion: ">=1.25.0-0"
 home: https://rushobservability.com
@@ -22,12 +22,6 @@ keywords:
   - logs
   - metrics
   - tracing
-  - clickhouse
+  - stridedb
 annotations:
   artifacthub.io/license: BUSL-1.1
-
-dependencies:
-  - name: clickhouse
-    version: "0.3.x"
-    repository: https://helm.altinity.com
-    condition: clickhouse.enabled

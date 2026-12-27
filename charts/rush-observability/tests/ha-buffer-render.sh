@@ -4,16 +4,14 @@ set -euo pipefail
 chart_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 if helm template ha-buffer "$chart_dir" \
-  --set queryApi.replicas=2 \
-  --set clickhouse.keeper.enabled=true >/dev/null 2>&1; then
+  --set queryApi.replicas=2 >/dev/null 2>&1; then
   echo 'multi-replica query-api accepted a pod-local disk buffer' >&2
   exit 1
 fi
 
-if helm template ha-buffer "$chart_dir" \
-  --set queryApi.config.ingest.buffer.backend=object_store \
-  --set queryApi.config.ingest.buffer.objectStore.bucket=rush-buffer >/dev/null 2>&1; then
-  echo 'object-store buffering accepted a missing credentials Secret' >&2
+if helm template ha-buffer "$chart_dir" --set queryApi.config.ingest.buffer.backend=object_store \
+    --set queryApi.networkPolicy.allowExternalHttpsEgress=true >/dev/null 2>&1; then
+  echo "S3 buffering accepted an empty bucket" >&2
   exit 1
 fi
 
@@ -26,7 +24,6 @@ fi
 rendered="$(helm template ha-buffer "$chart_dir" \
   --set queryApi.workloadKind=StatefulSet \
   --set queryApi.replicas=3 \
-  --set clickhouse.keeper.enabled=true \
   --set queryApi.config.ingest.buffer.backend=object_store \
   --set queryApi.networkPolicy.allowExternalHttpsEgress=true \
   --set queryApi.config.ingest.buffer.objectStore.endpoint=https://s3.example.test \
@@ -50,7 +47,6 @@ worker="$(helm template ha-buffer "$chart_dir" \
   --set queryApi.workloadKind=StatefulSet \
   --show-only templates/query-api-drain-worker-deployment.yaml \
   --set queryApi.replicas=3 \
-  --set clickhouse.keeper.enabled=true \
   --set queryApi.config.ingest.buffer.backend=object_store \
   --set queryApi.networkPolicy.allowExternalHttpsEgress=true \
   --set queryApi.config.ingest.buffer.objectStore.bucket=rush-buffer \
@@ -67,7 +63,6 @@ api="$(helm template ha-buffer "$chart_dir" \
   --set queryApi.workloadKind=StatefulSet \
   --show-only templates/query-api-deployment.yaml \
   --set queryApi.replicas=3 \
-  --set clickhouse.keeper.enabled=true \
   --set queryApi.config.ingest.buffer.backend=object_store \
   --set queryApi.networkPolicy.allowExternalHttpsEgress=true \
   --set queryApi.config.ingest.buffer.objectStore.bucket=rush-buffer \

@@ -114,7 +114,7 @@ data:
 
     sinks:
       # Send parsed logs to query-api over HTTP — query-api is the only writer
-      # to ClickHouse (it owns the durable disk spool + 429 backpressure).
+      # to StrideDB (it owns the durable disk spool + 429 backpressure).
       rush_api_logs:
         type: http
         inputs:

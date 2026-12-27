@@ -1,6 +1,0 @@
-dependencies:
-- name: clickhouse
-  repository: https://helm.altinity.com
-  version: 0.3.13
-digest: sha256:6e4e24e5090a3b72894ab163e441581cd9db43c15c7805fc74e5f4d3a26bde90
-generated: "2026-11-02T11:38:21.88743-08:00"

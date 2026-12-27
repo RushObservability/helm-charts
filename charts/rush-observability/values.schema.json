@@ -146,7 +146,6 @@
         "enabled": { "type": "boolean" },
         "allowSameNamespaceIngress": { "type": "boolean" },
         "allowExternalHttpsEgress": { "type": "boolean" },
-        "allowExternalClickHouseEgress": { "type": "boolean" },
         "allowSmtpEgress": { "type": "boolean" },
         "extraIngress": { "type": "array", "items": { "type": "object" } },
         "extraEgress": { "type": "array", "items": { "type": "object" } }
@@ -202,7 +201,7 @@
       }
     }
   },
-  "required": ["queryApi", "frontend", "clickhouse"],
+  "required": ["queryApi", "frontend", "stridedb"],
   "allOf": [
     {
       "not": {
@@ -301,11 +300,10 @@
             },
             "authentication": {
               "type": "object",
-              "required": ["allowAnonymousDefault", "ssoReplayStore", "loginRateLimit", "session"],
+              "required": ["allowAnonymousDefault", "loginRateLimit", "session"],
               "additionalProperties": false,
               "properties": {
                 "allowAnonymousDefault": { "type": "boolean" },
-                "ssoReplayStore": { "type": "string", "enum": ["auto", "local", "keeper"] },
                 "loginRateLimit": {
                   "type": "object",
                   "required": ["accountPerMinute", "ipPerMinute"],
@@ -629,6 +627,7 @@
         },
         "auditSpoolPersistence": { "$ref": "#/definitions/spoolPersistence" },
         "ingestSpoolPersistence": { "$ref": "#/definitions/spoolPersistence" },
+        "ssoReplayStore": { "not": {} },
         "adminPassword": { "not": {} },
         "apiKeyHmacSecret": { "not": {} },
         "auditHmacSecret": { "not": {} },
@@ -639,7 +638,6 @@
         "environment": { "not": {} },
         "baseUrl": { "not": {} },
         "trustedProxyCidrs": { "not": {} },
-        "ssoReplayStore": { "not": {} },
         "loginRateLimit": { "not": {} },
         "ingestLimits": { "not": {} },
         "session": { "not": {} },
@@ -664,8 +662,7 @@
                           "backend": { "const": "object_store" },
                           "objectStore": {
                             "properties": {
-                              "bucket": { "minLength": 1 },
-                              "credentialsSecret": { "properties": { "name": { "minLength": 1 } } }
+                              "bucket": { "minLength": 1 }
                             }
                           }
                         }
@@ -704,8 +701,7 @@
                         "properties": {
                           "objectStore": {
                             "properties": {
-                              "bucket": { "minLength": 1 },
-                              "credentialsSecret": { "properties": { "name": { "minLength": 1 } } }
+                              "bucket": { "minLength": 1 }
                             }
                           }
                         }
@@ -880,63 +876,53 @@
         "podDisruptionBudget": { "$ref": "#/definitions/pdb" }
       }
     },
-    "clickhouse": {
+    "stridedb": {
       "type": "object",
-      "required": ["enabled", "mode"],
-      "additionalProperties": true,
+      "additionalProperties": false,
+      "required": ["mode", "url", "existingSecret", "controlTokenKey", "maintenanceTokenKey", "image", "persistence", "offload", "serviceAccount"],
       "properties": {
-        "enabled": { "type": "boolean" },
-        "mode": { "type": "string", "enum": ["operator", "standalone", "external"] },
+        "mode": { "enum": ["standalone", "external"] },
+        "migrationPrepared": { "type": "boolean" },
+        "url": { "type": "string", "pattern": "^$|^https?://[^/@?# ]+/?$" },
         "image": { "$ref": "#/definitions/image" },
-        "tls": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["enabled", "generateCertificate"],
+        "persistence": {
+          "type": "object", "additionalProperties": false,
+          "required": ["size", "storageClass", "existingClaim"],
           "properties": {
-            "enabled": { "type": "boolean" },
-            "generateCertificate": { "type": "boolean" }
+            "size": { "type": "string", "pattern": "^[1-9][0-9]*(Ki|Mi|Gi|Ti|Pi|Ei|k|M|G|T|P|E)?$" },
+            "storageClass": { "type": "string" },
+            "existingClaim": { "type": "string" }
           }
         },
-        "external": {
-          "type": "object",
-          "properties": { "caSecret": { "type": "string" } }
-        }
-      }
-    },
-    "clickhouseStandalone": {
-      "type": "object",
-      "additionalProperties": true,
-      "allOf": [{ "$ref": "#/definitions/podOptions" }],
-      "properties": {
-        "rollout": {
-          "type": "object",
-          "required": ["strategy", "partition", "podManagementPolicy", "revisionHistoryLimit"],
-          "additionalProperties": true,
+        "offload": {
+          "type": "object", "additionalProperties": false,
+          "required": ["destination", "after", "indexes", "region"],
           "properties": {
-            "strategy": { "type": "string", "enum": ["RollingUpdate", "OnDelete"] },
-            "partition": { "type": "integer", "minimum": 0 },
-            "podManagementPolicy": { "type": "string", "enum": ["OrderedReady", "Parallel"] },
-            "revisionHistoryLimit": { "type": "integer", "minimum": 0 }
+            "destination": { "type": "string", "pattern": "^$|^s3://[a-z0-9][a-z0-9.-]+/[a-zA-Z0-9._/-]+$" },
+            "after": { "type": "string", "pattern": "^[1-9][0-9]*[smhd]$" },
+            "indexes": { "type": "boolean" },
+            "region": { "type": "string" }
           }
         },
-        "podDisruptionBudget": { "$ref": "#/definitions/pdb" },
-        "probes": { "$ref": "#/definitions/probes" },
-        "networkPolicy": { "$ref": "#/definitions/networkPolicy" }
+        "serviceAccount": { "$ref": "#/definitions/serviceAccount" },
+        "inheritGlobalScheduling": { "type": "boolean" },
+        "scheduling": { "$ref": "#/definitions/scheduling" },
+        "resources": { "type": "object" },
+        "existingSecret": { "type": "string", "minLength": 1 },
+        "controlTokenKey": { "type": "string", "minLength": 1 },
+        "maintenanceTokenKey": { "type": "string", "minLength": 1 }
       }
     },
-
     "enterprise": {
       "description": "Removed. Licensed add-ons are coming soon. Accepted only so older values files keep installing; enabling license or kubernetesAccess fails.",
       "type": "object"
     },
     "helmTests": {
       "type": "object",
-      "required": ["enabled", "clickhouseConnectivity", "activeDeadlineSeconds", "backoffLimit"],
+      "required": ["enabled", "activeDeadlineSeconds", "backoffLimit"],
       "additionalProperties": true,
       "properties": {
         "enabled": { "type": "boolean" },
-        "clickhouseConnectivity": { "type": "boolean" },
-        "clickhouseImage": { "$ref": "#/definitions/image" },
         "activeDeadlineSeconds": { "type": "integer", "minimum": 1 },
         "backoffLimit": { "type": "integer", "minimum": 0 }
       }

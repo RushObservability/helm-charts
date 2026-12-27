@@ -12,31 +12,25 @@ values each scenario needs, out of the ~613 the chart defines.
 | Install the full stack with collectors | [rush-stack.yaml](rush-stack.yaml) | `rush-observability-stack` |
 | Run production with high availability | [rush-ha.yaml](rush-ha.yaml) | `rush-observability` |
 
-## Choosing how ClickHouse runs
+## Configure storage
 
-This is the first real decision, set by `clickhouse.mode`:
-
-| Mode | Use | Example |
-|---|---|---|
-| `operator` | Default. The Altinity operator manages ClickHouse for you. | [rush-single.yaml](rush-single.yaml), [rush-ha.yaml](rush-ha.yaml) |
-| `standalone` | No operator; a single plain StatefulSet. | [rush-clickhouse-standalone.yaml](rush-clickhouse-standalone.yaml) |
-| `external` | You already run ClickHouse elsewhere. | [rush-clickhouse-external.yaml](rush-clickhouse-external.yaml) |
-
-See [ClickHouse](../docs/clickhouse.md) for the trade-offs.
+[Build the StrideDB and API images and create the credentials Secret](../docs/stridedb.md)
+before installing. The single-node and stack examples include the database.
+The high-availability example uses external HTTPS storage. The stack nests
+core values under `rush`. See [S3 tiering](rush-s3-tiering.yaml) for optional offload.
 
 ## Tuning a running install
 
 | Goal | Example | Guide |
 |---|---|---|
 | Keep signals for longer or shorter | [rush-retention.yaml](rush-retention.yaml) | [Operations](../docs/operations.md) |
-| Move old data to S3 | [rush-s3-tiering.yaml](rush-s3-tiering.yaml) | [ClickHouse](../docs/clickhouse.md) |
 | Pin workloads to dedicated nodes | [rush-node-groups.yaml](rush-node-groups.yaml) | [Scheduling](../docs/scheduling.md) |
 
 ## Applying one
 
 ```bash
 helm upgrade --install rush \
-  oci://ghcr.io/rushobservability/helm-charts/rush-observability \
+  charts/rush-observability \
   --namespace observability --create-namespace \
   -f examples/rush-single.yaml
 ```

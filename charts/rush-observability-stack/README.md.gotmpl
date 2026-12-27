@@ -1,9 +1,8 @@
 {{ template "chart.header" . }}
 {{ template "chart.badgesSection" . }}
 
-**Start here.** This is the chart most people want: it installs Rush plus a
-single-node ClickHouse, Kubernetes log collection, an OTLP endpoint, and metric
-discovery. It installs [rush-observability](../rush-observability) for you.
+The stack installs [Rush](../rush-observability) with Kubernetes log collection,
+an OTLP endpoint and metric discovery.
 
 {{ template "chart.description" . }}
 
@@ -11,12 +10,14 @@ discovery. It installs [rush-observability](../rush-observability) for you.
 
 ## Quick start
 
-No values are required for an evaluation install:
+[Build the native images and prepare the Secret](../../docs/stridedb.md) first.
+The default stack includes one persistent StrideDB node.
 
 ```bash
+helm dependency build charts/rush-observability-stack
 helm upgrade --install rush \
-  oci://ghcr.io/rushobservability/helm-charts/rush-observability-stack \
-  --namespace observability --create-namespace
+  charts/rush-observability-stack \
+  --namespace observability -f values.yaml
 ```
 
 Then get the generated admin password and open the UI:
@@ -36,7 +37,7 @@ production.
 |---|---|
 | First install and login | [Getting started](../../docs/getting-started.md) |
 | Pick core vs stack | [Choose a chart](../../docs/stack.md) |
-| Operator, standalone, or external ClickHouse | [ClickHouse](../../docs/clickhouse.md) |
+| Storage and upgrades | [StrideDB](../../docs/stridedb.md) |
 | Replicas and safe rollouts | [Reliability](../../docs/reliability.md) |
 | NetworkPolicies, ingress, TLS | [Networking](../../docs/networking.md) |
 | Ingest keys, secrets, image digests | [Security](../../docs/security.md) |

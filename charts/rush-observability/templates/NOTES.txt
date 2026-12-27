@@ -6,7 +6,7 @@ Rush core is installed.
 Services:
   Query API: svc/{{ include "rush.queryApiServiceName" . }}:{{ .Values.queryApi.service.port }}
   Frontend:  svc/{{ include "rush.componentName" (dict "root" . "component" "frontend") }}:{{ .Values.frontend.service.port }}
-  ClickHouse: svc/{{ include "rush.clickhouseService" . }}:8123
+  StrideDB: {{ include "rush.stridedbUrl" . }} ({{ .Values.stridedb.mode }})
 
 {{- if and .Values.queryApi.ingress.enabled .Values.queryApi.ingress.frontend.enabled }}
 UI: {{ include "rush.effectiveBaseUrl" . }}

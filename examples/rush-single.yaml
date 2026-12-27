@@ -1,19 +1,7 @@
-# ──────────────────────────────────────────────────────────────────────────────
-# Rush Observability — Single-Pod Operator-Managed ClickHouse Example
-#
-# Use for:  local dev, staging, small teams (<5 engineers), proof-of-concept
-# Topology: 1 shard × 1 replica (operator-managed; no Keeper required)
-# Storage:  50 Gi (adjust to your data volume)
-# Resources: ~2 CPU / 4 Gi RAM at peak ingest
-#
-# Deploy:
-#   helm install rushobs \
-#     oci://ghcr.io/rushobservability/helm-charts/rush-observability \
-#     -f examples/rush-single.yaml \
-#     --set clickhouse.clickhouse.defaultUser.password_secret_name=my-ch-secret
-# ──────────────────────────────────────────────────────────────────────────────
+stridedb:
+  mode: standalone
+  existingSecret: rush-stridedb
 
-# ── Rush components ───────────────────────────────────────────────────────────
 queryApi:
   replicas: 1
   config:
@@ -38,65 +26,3 @@ queryApi:
 
 frontend:
   replicas: 1
-
-# ── ClickHouse — single-node operator mode ────────────────────────────────────
-clickhouse:
-  enabled: true
-  mode: operator
-
-  image:
-    repository: clickhouse/clickhouse-server
-    tag: "26.10.4.207"
-    pullPolicy: IfNotPresent
-
-  clickhouse:
-    defaultUser:
-      # Name of a Kubernetes Secret with key "password" holding the CH password.
-      # Create it before installing:
-      #   kubectl create secret generic rushobs-clickhouse-credentials \
-      #     --from-literal=password=<your-password>
-      password_secret_name: "rushobs-clickhouse-credentials"
-      allowExternalAccess: true
-    configurationFiles:
-      rush_settings.xml: |
-        <clickhouse>
-          <custom_settings_prefixes>rush_</custom_settings_prefixes>
-        </clickhouse>
-
-    # Topology: 1 shard, 1 replica (the chart default)
-    shardsCount: 1
-    replicasCount: 1
-
-    # Persistent volume for ClickHouse data. Size it before the first install;
-    # growing it later resizes the PVC.
-    persistence:
-      enabled: true
-      storageClass: ""   # "" = cluster default StorageClass
-      size: 50Gi
-
-    # Resources default to the chart's 8Gi baseline. Change
-    # clickhouse.clickhouse.resources together with the cache sizes and the
-    # per-query memory profile in the chart values.
-
-  service:
-    type: ClusterIP
-
-  # No Keeper needed for a single-replica deployment
-  keeper:
-    enabled: false
-
-  # Set operator.enabled to false when the Altinity ClickHouse Operator is
-  # already installed cluster-wide. Rush will still create the
-  # ClickHouseInstallation CR and the existing operator will reconcile it.
-  operator:
-    enabled: true
-
-# ── Rush storage / retention ──────────────────────────────────────────────────
-global:
-  storage:
-    s3:
-      enabled: false   # no S3 tiering for single-pod dev deployments
-    tiering:
-      metrics_move_after_days: 0
-      traces_move_after_days: 0
-      logs_move_after_days: 0

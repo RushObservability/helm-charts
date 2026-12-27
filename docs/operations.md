@@ -41,8 +41,8 @@ Run the chart's connectivity checks after installation:
 helm test rush -n observability --logs
 ```
 
-The test checks Query API health and readiness, frontend availability, frontend
-proxying, and optional authenticated ClickHouse connectivity. Configure it
+The test checks Query API health and readiness, plus frontend availability.
+Readiness checks storage through the API. Configure the test
 under `helmTests`, or set `helmTests.enabled: false` to omit the hook.
 
 ## Package tests

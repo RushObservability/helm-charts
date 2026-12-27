@@ -21,20 +21,17 @@ digest_render="$(helm template image-policy "$chart_dir" \
   --show-only templates/query-api-deployment.yaml \
   --set queryApi.config.runtime.environment=development \
   --set queryApi.image.digest="$digest")"
-if ! grep -Fq "image: \"ghcr.io/rushobservability/query-api@$digest\"" <<<"$digest_render"; then
+if ! grep -Fq "image: \"localhost/rushobservability/query-api@$digest\"" <<<"$digest_render"; then
   echo 'query-api digest did not take precedence over its tag' >&2
   exit 1
 fi
 
 mirror_render="$(helm template image-policy "$chart_dir" \
   --set global.image.registry=mirror.example.com/cache \
-  --set clickhouse.mode=standalone \
-  --set clickhouse.enabled=false \
   --set anomalyEngine.enabled=true)"
 for expected in \
   'image: "mirror.example.com/cache/rushobservability/query-api:' \
-  'image: "mirror.example.com/cache/rushobservability/frontend:' \
-  'image: "mirror.example.com/cache/clickhouse/clickhouse-server:'; do
+  'image: "mirror.example.com/cache/rushobservability/frontend:'; do
   grep -Fq "$expected" <<<"$mirror_render" || {
     echo "global image registry render is missing: $expected" >&2
     exit 1
@@ -68,6 +65,6 @@ helm template image-policy "$chart_dir" \
   --set queryApi.config.runtime.environment=development \
   --set imageSecurity.requireDigests=true \
   --set queryApi.image.digest="$digest" \
-  --set frontend.image.digest="$digest" >/dev/null
+  --set stridedb.image.digest="$digest" --set frontend.image.digest="$digest" >/dev/null
 
 echo 'image security Helm renders passed'

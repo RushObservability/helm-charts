@@ -55,7 +55,7 @@ spec:
                   key: {{ .Values.metricsAgent.sreMetrics.tokenSecret.key | quote }}
             {{- end }}
             # The agent reads telemetry and configuration through query-api.
-            # It never receives ClickHouse credentials.
+            # It never receives StrideDB credentials.
             - name: QUERY_API_URL
               {{- if $sreAgent.queryApiUrl }}
               value: {{ trimSuffix "/" $sreAgent.queryApiUrl | quote }}

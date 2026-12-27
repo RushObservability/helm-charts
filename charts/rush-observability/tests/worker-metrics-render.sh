@@ -5,7 +5,7 @@ render_dir="$(mktemp -d)"
 trap 'rm -rf "$render_dir"' EXIT
 # Use the same supported object-store deployment as the HA buffer tests.
 ha=(--set queryApi.workloadKind=StatefulSet --set queryApi.replicas=3
-  --set clickhouse.keeper.enabled=true --set queryApi.config.ingest.buffer.backend=object_store
+  --set queryApi.config.ingest.buffer.backend=object_store
   --set queryApi.networkPolicy.allowExternalHttpsEgress=true
   --set queryApi.config.ingest.buffer.objectStore.endpoint=https://s3.example.test
   --set queryApi.config.ingest.buffer.objectStore.bucket=rush-buffer
@@ -26,11 +26,7 @@ for filename, port in [('enabled.yaml', 9090), ('custom.yaml', 9191), ('disabled
         deployment = next(doc for doc in docs if doc['kind'] == 'Deployment' and doc['metadata']['labels'].get('app.kubernetes.io/component') == component)
         container = deployment['spec']['template']['spec']['containers'][0]
         env = {entry['name']: entry.get('value') for entry in container['env']}
-        assert env['CLICKHOUSE_URL'] == 'https://clickhouse-health-clickhouse:8443'
-        assert env['CLICKHOUSE_CA_FILE'] == '/etc/rush-clickhouse-ca/ca.crt'
-        volume = next(v['secret'] for v in deployment['spec']['template']['spec']['volumes']
-                      if v['name'] == 'clickhouse-ca')
-        assert volume['items'] == [{'key': 'ca.crt', 'path': 'ca.crt'}]
+        assert env['STRIDEDB_URL'] == 'http://health-stridedb:9428'
         assert env['RUSH_WORKER_METRICS_ADDR'] == (f'0.0.0.0:{port}' if port else '')
         services = [doc for doc in docs if doc['kind'] == 'Service' and doc['metadata']['labels'].get('app.kubernetes.io/component') == component]
         policies = [doc for doc in docs if doc['kind'] == 'NetworkPolicy' and doc['metadata']['name'].endswith('-metrics') and doc['metadata']['labels'].get('app.kubernetes.io/component') == component]

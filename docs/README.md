@@ -10,7 +10,7 @@ Rush before installing anything on a cluster, run the
 | See Rush running on one machine, without Kubernetes | [Docker Compose](docker-compose.md) |
 | Install Rush and sign in for the first time | [Getting started](getting-started.md) |
 | Install core Rush or the complete observability stack | [Choose a chart](stack.md) |
-| Choose operator-managed, standalone, or external ClickHouse | [ClickHouse](clickhouse.md) |
+| Connect StrideDB and upgrade storage | [StrideDB](stridedb.md) |
 | Place workloads on dedicated node groups | [Scheduling](scheduling.md) |
 | Run multiple replicas and configure safe rollouts | [Reliability and high availability](reliability.md) |
 | Configure signal retention rules and cold storage | [Retention policy examples](../examples/rush-retention.yaml) |
