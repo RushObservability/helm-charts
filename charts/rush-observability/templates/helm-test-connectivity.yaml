@@ -36,9 +36,11 @@ spec:
               wget -q -T 10 -O /dev/null "${QUERY_API_URL}/healthz"
               wget -q -T 10 -O /dev/null "${QUERY_API_URL}/readyz"
               wget -q -T 10 -O /dev/null "${FRONTEND_URL}/"
+              {{- if and (ne .Values.queryApi.config.runtime.environment "production") (not .Values.queryApi.config.secrets.metricsTokenSecret.name) }}
               wget -q -T 10 -O /dev/null "${QUERY_API_URL}/metrics"
               {{- if .Values.frontend.proxyQueryApiMetrics }}
               wget -q -T 10 -O /dev/null "${FRONTEND_URL}/metrics"
+              {{- end }}
               {{- end }}
           env:
             - name: QUERY_API_URL

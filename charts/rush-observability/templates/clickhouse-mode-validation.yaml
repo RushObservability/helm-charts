@@ -54,6 +54,21 @@ silently installing 10Gi, single-replica ClickHouse. */ -}}
 claims and engine leader leases in ClickHouse KeeperMap and exits at startup
 without Keeper. External ClickHouse is the operator's responsibility. */ -}}
 {{- $production := eq .Values.queryApi.config.runtime.environment "production" -}}
+{{- $image := .Values.queryApi.image -}}
+{{- $version := default .Chart.AppVersion $image.tag -}}
+{{- if and .Values.queryApi.config.secrets.metricsTokenSecret.name (not $image.digest) (regexMatch "^v?[0-9]+[.][0-9]+[.][0-9]+$" $version) (semverCompare "<=0.1.18" $version) -}}
+{{- fail "metricsTokenSecret requires a Query API image with authenticated scraping. Releases through 0.1.18 ignore this token" -}}
+{{- end -}}
+{{- if hasKey .Values.queryApi.config.runtime.extraEnv "RUSH_QUERY_API_METRICS_TOKEN" -}}
+{{- fail "use queryApi.config.secrets.metricsTokenSecret instead of putting a scraper secret in extraEnv" -}}
+{{- end -}}
+{{- if and $production (not (hasPrefix "https://" (include "rush.clickhouseUrl" .))) -}}
+{{- fail "production requires an HTTPS ClickHouse URL. Enable clickhouse.tls.enabled or provide an HTTPS clickhouse.external.url" -}}
+{{- end -}}
+{{- $buffer := .Values.queryApi.config.ingest.buffer -}}
+{{- if and $production (eq $buffer.backend "object_store") $buffer.objectStore.endpoint (not (hasPrefix "https://" $buffer.objectStore.endpoint)) -}}
+{{- fail "production requires HTTPS for queryApi.config.ingest.buffer.objectStore.endpoint" -}}
+{{- end -}}
 {{- if and $production (eq .Values.queryApi.config.authentication.ssoReplayStore "local") -}}
 {{- fail "queryApi.config.authentication.ssoReplayStore=local is not allowed in production; query-api requires ClickHouse Keeper there" -}}
 {{- end -}}
