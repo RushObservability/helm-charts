@@ -183,7 +183,7 @@ clickhouse:
     # @default -- see values.yaml
     image:
       repository: clickhouse/clickhouse-server
-      tag: "26.11.6.4"
+      tag: "26.12.10.4"
       pullPolicy: IfNotPresent
     # -- Bound ClickHouse memory, in both operator and standalone mode. With NO limit the server sizes max_server_memory_usage to
     # ~90% of the whole node and the cgroup working-set grows unbounded. A hard limit caps
@@ -267,7 +267,7 @@ clickhouse:
       size: 10Gi
   image:
     repository: clickhouse/clickhouse-server
-    tag: "26.11.6.4"
+    tag: "26.12.10.4"
     digest: ""
     pullPolicy: IfNotPresent
   service:
@@ -300,7 +300,7 @@ clickhouse:
       affinity: {}
       image:
         repository: alpine/k8s
-        tag: "1.37.2"
+        tag: "1.38.0"
         pullPolicy: IfNotPresent
     # -- Name applied to the operator's resources (Deployment/pod, RBAC, Secret,
     # ServiceMonitor, dashboards). Without this, the Altinity subchart names them
@@ -521,7 +521,7 @@ queryApi:
     repository: ghcr.io/rushobservability/query-api
     # -- Query API release.
     # @default -- see values.yaml
-    tag: "0.1.17"
+    tag: "0.1.20"
     digest: "" # sha256:<64 hex chars>; takes precedence over tag
     pullPolicy: IfNotPresent
   # -- Deployment keeps the existing single-pod claim names. Use StatefulSet for
@@ -634,7 +634,7 @@ queryApi:
     image:
       repository: docker.io/library/busybox
       tag: "1.38.0"
-      digest: sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+      digest: sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
       pullPolicy: IfNotPresent
     resources:
       requests:
@@ -696,7 +696,7 @@ frontend:
     repository: ghcr.io/rushobservability/frontend
     # -- Frontend release.
     # @default -- see values.yaml
-    tag: "0.1.19"
+    tag: "0.1.21"
     digest: ""
     pullPolicy: IfNotPresent
   # -- Public base URL (scheme + host, no trailing slash) of the Rush API as seen from
@@ -942,7 +942,7 @@ helmTests:
   clickhouseConnectivity: true
   clickhouseImage:
     repository: curlimages/curl
-    tag: "8.21.0"
+    tag: "8.24.0"
     digest: ""
     pullPolicy: IfNotPresent
   activeDeadlineSeconds: 180

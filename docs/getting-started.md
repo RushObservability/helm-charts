@@ -177,7 +177,7 @@ Install it with a pinned chart version:
 ```bash
 helm upgrade --install rush \
   oci://ghcr.io/rushobservability/helm-charts/rush-observability-stack \
-  --version 0.2.0 \
+  --version 0.5.15 \
   --namespace observability \
   --create-namespace \
   --values values-production.yaml

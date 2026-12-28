@@ -23,7 +23,7 @@ x-demo-profiling: &demo-profiling
 
 services:
   clickhouse-tls-init:
-    image: clickhouse/clickhouse-server:26.10.4.207
+    image: clickhouse/clickhouse-server:26.12.10.4
     user: "0:0"
     entrypoint: ["/bin/sh", "/usr/local/bin/clickhouse-tls-init.sh"]
     network_mode: none
@@ -34,7 +34,7 @@ services:
     restart: "no"
 
   clickhouse:
-    image: clickhouse/clickhouse-server:26.10.4.207
+    image: clickhouse/clickhouse-server:26.12.10.4
     depends_on:
       clickhouse-tls-init:
         condition: service_completed_successfully
@@ -87,7 +87,7 @@ services:
     restart: "no"
 
   query-api:
-    image: ghcr.io/rushobservability/query-api:0.1.17
+    image: ghcr.io/rushobservability/query-api:0.1.20
     environment:
       CLICKHOUSE_URL: https://clickhouse:8443
       CLICKHOUSE_CA_FILE: /etc/rush-clickhouse-ca/ca.crt
@@ -155,7 +155,7 @@ services:
     restart: "no"
 
   frontend:
-    image: ghcr.io/rushobservability/frontend:0.1.19
+    image: ghcr.io/rushobservability/frontend:0.1.21
     environment:
       QUERY_API_HOST: query-api:8080
       API_PUBLIC_URL: http://localhost:${RUSH_API_PORT:-8080}
@@ -174,7 +174,7 @@ services:
   # Receives OTLP traces, metrics, and logs. The demo applications use gRPC;
   # other local applications can use the published gRPC or HTTP ports.
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.165.0
+    image: otel/opentelemetry-collector-contrib:0.167.0
     profiles: [telemetry, demo, all]
     environment:
       RUSH_API_ENDPOINT: http://query-api:8080
@@ -191,7 +191,7 @@ services:
   # Sends container stdout/stderr as Rush logs and reports Vector's own
   # internal metrics through Prometheus remote write.
   vector:
-    image: timberio/vector:0.61.0-distroless-libc
+    image: timberio/vector:0.64.0-distroless-libc
     profiles: [telemetry, demo, all]
     environment:
       RUSH_API_ENDPOINT: http://query-api:8080
@@ -304,7 +304,7 @@ services:
     restart: unless-stopped
 
   sre-agent:
-    image: ghcr.io/rushobservability/sre-agent:0.2.3
+    image: ghcr.io/rushobservability/sre-agent:0.2.5
     profiles: [sre, all]
     environment:
       SRE_AGENT_PORT: "8081"
