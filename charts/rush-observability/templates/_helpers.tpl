@@ -49,7 +49,14 @@ app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 
 {{- define "rush.sreAgentUrl" -}}
-{{- printf "http://%s:%v" (include "rush.sreAgentServiceName" .) .Values.queryApi.integrations.sreAgent.service.port -}}
+{{- $agent := .Values.queryApi.integrations.sreAgent -}}
+{{- if $agent.url -}}
+{{- trimSuffix "/" $agent.url -}}
+{{- else if eq .Values.queryApi.config.runtime.environment "production" -}}
+{{- fail "production requires queryApi.integrations.sreAgent.url pointing to a trusted HTTPS endpoint" -}}
+{{- else -}}
+{{- printf "http://%s:%v" (include "rush.sreAgentServiceName" .) $agent.service.port -}}
+{{- end -}}
 {{- end -}}
 
 {{/* ClickHouse writer connection environment for Rush application workloads. */}}

@@ -66,6 +66,15 @@ spec:
               value: /etc/rush/rush.toml
             - name: RUSH_ENVIRONMENT
               value: {{ .Values.queryApi.config.runtime.environment | quote }}
+            {{- with .Values.queryApi.config.secrets.metricsTokenSecret }}
+            {{- if .name }}
+            - name: RUSH_QUERY_API_METRICS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .name | quote }}
+                  key: {{ .key | quote }}
+            {{- end }}
+            {{- end }}
             - name: RUSH_BASE_URL
               value: {{ include "rush.effectiveBaseUrl" . | quote }}
             - name: RUSH_TRUSTED_PROXY_CIDRS

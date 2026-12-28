@@ -371,6 +371,11 @@ queryApi:
     # them across upgrades. Use existingSecret to bring your own Secret.
     secrets:
       existingSecret: ""
+      # -- Secret with a dedicated bearer token for Query API /metrics.
+      # Use a Query API release with scrape authentication. Never reuse an ingest key.
+      metricsTokenSecret:
+        name: ""
+        key: token
       adminPassword: "" # INITIAL_ADMIN_PASSWORD — first-boot admin seed
       apiKeyHmacSecret: "" # RUSH_API_KEY_SECRET — HMAC key for stored API-key hashes
       auditHmacSecret: "" # RUSH_AUDIT_HMAC_SECRET — audit hash-chain key; MUST stay stable
@@ -451,6 +456,8 @@ queryApi:
     # -- The core chart does not deploy the agent; the stack chart extends this
     # block with SRE agent workload settings.
     sreAgent:
+      # -- Verified HTTPS endpoint for Query API requests to the agent in production.
+      url: ""
       enabled: false
       port: 8081
       internalAuthToken: ""
@@ -704,10 +711,9 @@ frontend:
     enabled: false
     endpoint: /api/v1/frontend/telemetry
     appName: rush-ui
-  # -- Proxy query-api's Prometheus /metrics through the frontend. query-api serves
-  # it without authentication, so anyone who can reach the UI can read it. The
-  # admin Capacity page reads /metrics from the browser and shows an error while
-  # this is off. Scrape <release>-query-api:8080/metrics in-cluster instead.
+  # -- Forward /metrics and the caller's credentials to Query API. Keep this
+  # disabled unless the scraper needs the frontend route. Older Query API
+  # versions expose metrics anonymously. The admin Capacity endpoint is separate.
   proxyQueryApiMetrics: false
   # -- The Rush frontend image runs nginx as uid 65532 and cannot bind below 1024.
   # The Service targetPort follows this via the named "http" port.
