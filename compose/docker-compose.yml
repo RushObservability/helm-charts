@@ -87,7 +87,7 @@ services:
     restart: "no"
 
   query-api:
-    image: ghcr.io/rushobservability/query-api:0.1.20
+    image: ghcr.io/rushobservability/query-api:0.1.22
     environment:
       CLICKHOUSE_URL: https://clickhouse:8443
       CLICKHOUSE_CA_FILE: /etc/rush-clickhouse-ca/ca.crt
@@ -155,7 +155,7 @@ services:
     restart: "no"
 
   frontend:
-    image: ghcr.io/rushobservability/frontend:0.1.21
+    image: ghcr.io/rushobservability/frontend:0.1.23
     environment:
       QUERY_API_HOST: query-api:8080
       API_PUBLIC_URL: http://localhost:${RUSH_API_PORT:-8080}
@@ -304,7 +304,7 @@ services:
     restart: unless-stopped
 
   sre-agent:
-    image: ghcr.io/rushobservability/sre-agent:0.2.5
+    image: ghcr.io/rushobservability/sre-agent:0.2.7
     profiles: [sre, all]
     environment:
       SRE_AGENT_PORT: "8081"
