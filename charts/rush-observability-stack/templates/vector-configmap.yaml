@@ -14,7 +14,7 @@ data:
     {{- else }}
     api:
       enabled: true
-      address: 0.0.0.0:8686
+      address: {{ include "rush.stackVectorAddress" (dict "root" . "port" 8686) }}
     {{- if (include "rush.stackIngestApiKeySecretName" .) }}
 
     # Vector 0.59 no longer expands ${ENV} in config; read the key from the mounted Secret.
@@ -40,9 +40,9 @@ data:
       otlp:
         type: opentelemetry
         grpc:
-          address: 0.0.0.0:4317
+          address: {{ include "rush.stackVectorAddress" (dict "root" . "port" 4317) }}
         http:
-          address: 0.0.0.0:4318
+          address: {{ include "rush.stackVectorAddress" (dict "root" . "port" 4318) }}
         # Decode OTLP natively so logs/traces/metrics forward straight to Rush's
         # OTLP endpoints via the opentelemetry sink (no remap). Requires Vector
         # >= 0.51. With OTLP decoding, metrics arrive as OTLP-preserving log events

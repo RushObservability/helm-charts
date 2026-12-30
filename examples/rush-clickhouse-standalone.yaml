@@ -12,7 +12,7 @@ clickhouse:
 
   image:
     repository: clickhouse/clickhouse-server
-    tag: "26.12.10.4"
+    tag: "26.11.6.4"
     pullPolicy: IfNotPresent
   resources:
     requests:

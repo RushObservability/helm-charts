@@ -39,7 +39,7 @@
 #   mode: operator
 #   image:
 #     repository: clickhouse/clickhouse-server
-#     tag: "26.12.10.4"
+#     tag: "26.11.6.4"
 #     pullPolicy: IfNotPresent
 #   clickhouse:
 #     defaultUser:
@@ -154,7 +154,7 @@
 #   mode: operator
 #   image:
 #     repository: clickhouse/clickhouse-server
-#     tag: "26.12.10.4"
+#     tag: "26.11.6.4"
 #     pullPolicy: IfNotPresent
 #   clickhouse:
 #     defaultUser:
@@ -255,7 +255,7 @@ clickhouse:
   mode: operator
   image:
     repository: clickhouse/clickhouse-server
-    tag: "26.12.10.4"
+    tag: "26.11.6.4"
     pullPolicy: IfNotPresent
   clickhouse:
     defaultUser:
@@ -378,7 +378,7 @@ queryApi:
 #   mode: operator
 #   image:
 #     repository: clickhouse/clickhouse-server
-#     tag: "26.12.10.4"
+#     tag: "26.11.6.4"
 #     pullPolicy: IfNotPresent
 #   clickhouse:
 #     defaultUser:

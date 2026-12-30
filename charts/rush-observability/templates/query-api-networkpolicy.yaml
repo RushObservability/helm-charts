@@ -41,6 +41,7 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
+        {{- with (include "rush.dnsEgressPeers" .) }}{{ . | nindent 8 }}{{- end }}
       ports:
         - protocol: UDP
           port: 53
@@ -75,6 +76,7 @@ spec:
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
+        {{- with (include "rush.ipv6ExternalPeer" .) }}{{ . | nindent 8 }}{{- end }}
       ports:
         - protocol: TCP
           port: 443
@@ -83,6 +85,7 @@ spec:
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
+        {{- with (include "rush.ipv6ExternalPeer" .) }}{{ . | nindent 8 }}{{- end }}
       ports:
         - protocol: TCP
           port: 8123
@@ -97,6 +100,7 @@ spec:
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
+        {{- with (include "rush.ipv6ExternalPeer" .) }}{{ . | nindent 8 }}{{- end }}
       ports:
         - protocol: TCP
           port: 465
@@ -126,6 +130,7 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
+        {{- with (include "rush.dnsEgressPeers" .) }}{{ . | nindent 8 }}{{- end }}
       ports:
         - protocol: UDP
           port: 53
@@ -151,6 +156,7 @@ spec:
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
+        {{- with (include "rush.ipv6ExternalPeer" .) }}{{ . | nindent 8 }}{{- end }}
       ports:
         - protocol: TCP
           port: 443
@@ -159,6 +165,7 @@ spec:
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
+        {{- with (include "rush.ipv6ExternalPeer" .) }}{{ . | nindent 8 }}{{- end }}
       ports:
         - protocol: TCP
           port: 8123

@@ -78,6 +78,14 @@ app.kubernetes.io/component: metrics-agent
 {{- end -}}
 {{- end -}}
 
+{{/*
+Both listener settings must name the same address. With different addresses on
+one port, the agent opens two listeners and the second bind fails.
+*/}}
+{{- define "metrics-agent.listenHost" -}}
+{{- if dig "networking" "ipv6" "enabled" false .Values.global }}[::]{{- end -}}
+{{- end -}}
+
 {{- define "metrics-agent.rushRemoteWriteUrl" -}}
 {{- if .Values.rushRemoteWrite.url -}}
 {{- .Values.rushRemoteWrite.url -}}

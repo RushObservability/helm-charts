@@ -68,6 +68,15 @@
 {{- if and (eq .Values.collectors.mode "vector") (eq .Values.collectors.vector.mode "full-otel") }}true{{- end -}}
 {{- end -}}
 
+{{/* Vector parses these as socket addresses. The brackets need YAML quotes. */}}
+{{- define "rush.stackVectorAddress" -}}
+{{- if include "rush.ipv6Enabled" .root -}}
+{{- printf "[::]:%v" .port | quote -}}
+{{- else -}}
+{{- printf "0.0.0.0:%v" .port -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "rush.stackSreMetricsEnabled" -}}
 {{- if and .Values.metricsAgent.enabled .Values.metricsAgent.precedence.enabled .Values.metricsAgent.scrape.enabled .Values.metricsAgent.sreMetrics.enabled .Values.rush.queryApi.integrations.sreAgent.enabled -}}
 true
@@ -76,4 +85,65 @@ true
 
 {{- define "rush.stackSreMetricsSecretName" -}}
 {{- default (printf "%s-sre-metrics" (.Release.Name | trunc 51 | trimSuffix "-")) .Values.metricsAgent.sreMetrics.tokenSecret.name -}}
+{{- end -}}
+
+{{/* Secret with tls.crt and tls.key for the agent listener. */}}
+{{- define "rush.stackSreTlsSecretName" -}}
+{{- $tls := .Values.rush.queryApi.integrations.sreAgent.tls -}}
+{{- $tls.existingSecret | default (include "rush.componentName" (dict "root" . "component" "sre-agent-tls")) -}}
+{{- end -}}
+
+{{- define "rush.stackSreVolumeMounts" -}}
+{{- $sreAgent := .Values.rush.queryApi.integrations.sreAgent -}}
+{{- if $sreAgent.githubApp.enabled }}
+- name: github-app-private-key
+  mountPath: /var/run/rush-github
+  readOnly: true
+- name: repository-cache
+  mountPath: /var/run/rush-repositories
+{{- end }}
+{{- if include "rush.sreAgentTlsEnabled" $sreAgent }}
+# Mount the directory, not single files: the agent reloads a renewed certificate.
+- name: tls
+  mountPath: /var/run/rush-sre-agent-tls
+  readOnly: true
+{{- end }}
+{{- with (include "rush.extraVolumeMounts" (dict "root" . "workload" $sreAgent)) }}
+{{ . }}
+{{- end }}
+{{- end -}}
+
+{{- define "rush.stackSreVolumes" -}}
+{{- $sreAgent := .Values.rush.queryApi.integrations.sreAgent -}}
+{{- if $sreAgent.githubApp.enabled }}
+- name: github-app-private-key
+  secret:
+    secretName: {{ required "queryApi.integrations.sreAgent.githubApp.privateKeySecret.name is required when GitHub App access is enabled" $sreAgent.githubApp.privateKeySecret.name }}
+    items:
+      - key: {{ $sreAgent.githubApp.privateKeySecret.key }}
+        path: private-key.pem
+        mode: 0440
+- name: repository-cache
+  emptyDir:
+    sizeLimit: {{ $sreAgent.githubApp.cacheSizeLimit }}
+{{- end }}
+{{- if include "rush.sreAgentTlsEnabled" $sreAgent }}
+- name: tls
+  secret:
+    secretName: {{ include "rush.stackSreTlsSecretName" . | quote }}
+    defaultMode: 0440
+    items:
+      - { key: tls.crt, path: tls.crt }
+      - { key: tls.key, path: tls.key }
+{{- end }}
+{{- with (include "rush.extraVolumes" (dict "root" . "workload" $sreAgent)) }}
+{{ . }}
+{{- end }}
+{{- end -}}
+
+{{/* Probe body. The kubelet must use HTTPS when the agent serves TLS. */}}
+{{- define "rush.stackSreProbe" -}}
+{{- $probe := .probe -}}
+{{- if .tls }}{{- $probe = mergeOverwrite (deepCopy $probe) (dict "scheme" "HTTPS") -}}{{- end -}}
+{{- include "rush.httpProbe" (dict "probe" $probe "port" "http") -}}
 {{- end -}}

@@ -313,3 +313,9 @@ before the metrics agent sends its token. For network-level egress enforcement,
 enable `metricsAgent.networkPolicy.enabled` and provide the extra egress rules
 your cluster needs for DNS, the Kubernetes API, remote write, and workload
 scrapes. The chart adds the SRE Pod rule for the release namespace and HTTP port.
+
+Replica discovery does not work when the agent serves TLS, because it scrapes Pod
+IPs over HTTP. The chart rejects that combination. To collect the metrics over
+TLS, set `metricsAgent.sreMetrics.discovery.enabled: false` and an `https://`
+URL in `metricsAgent.sreMetrics.url`. metrics-agent trusts only public roots, so
+the certificate cannot come from a private CA.

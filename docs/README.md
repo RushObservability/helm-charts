@@ -15,6 +15,7 @@ Rush before installing anything on a cluster, run the
 | Run multiple replicas and configure safe rollouts | [Reliability and high availability](reliability.md) |
 | Configure signal retention rules and cold storage | [Retention policy examples](../examples/rush-retention.yaml) |
 | Configure NetworkPolicies, ingress, and TLS | [Networking](networking.md) |
+| Run on IPv6 clusters or EKS Auto Mode | [IPv6 clusters](networking.md#ipv6-clusters) |
 | Manage ingest keys, secrets, sessions, and image digests | [Security](security.md) |
 | Scope Kubernetes, Argo CD, Flux, and GitHub access | [Access and integrations](access-and-integrations.md) |
 | Set pod overrides and test an installed release | [Operations](operations.md) |

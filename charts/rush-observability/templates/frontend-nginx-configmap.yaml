@@ -9,6 +9,9 @@ data:
   default.conf.template: |
     server {
         listen {{ .Values.frontend.containerPort | default 8080 }};
+        {{- if include "rush.ipv6Enabled" . }}
+        listen [::]:{{ .Values.frontend.containerPort | default 8080 }};
+        {{- end }}
         server_tokens off;
 
         # nginx-security-headers.conf is baked into the frontend image. Helm

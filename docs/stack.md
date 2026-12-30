@@ -215,5 +215,8 @@ Then open **Settings → AI Agent** in Rush, connect an LLM provider, and add a
 model. Query API stores the credential encrypted and makes provider requests;
 the SRE agent receives neither the credential nor direct provider access.
 
+Production needs HTTPS between Query API and the agent. See
+[SRE agent transport](networking.md#sre-agent-transport).
+
 See [access and integrations](access-and-integrations.md) before granting the
 agent Kubernetes or GitHub access.

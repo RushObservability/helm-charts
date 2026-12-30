@@ -48,14 +48,48 @@ app.kubernetes.io/component: {{ .component }}
 {{- include "rush.componentName" (dict "root" . "component" "sre-agent") -}}
 {{- end -}}
 
+{{/* "true" when the stack-managed SRE agent serves HTTPS itself. */}}
+{{- define "rush.sreAgentTlsEnabled" -}}
+{{- if dig "tls" "enabled" false . }}true{{- end -}}
+{{- end -}}
+
+{{/* Name that the agent certificate must cover when no URL is configured. */}}
+{{- define "rush.sreAgentTlsHost" -}}
+{{- printf "%s.%s.svc" (include "rush.sreAgentServiceName" .) .Release.Namespace -}}
+{{- end -}}
+
 {{- define "rush.sreAgentUrl" -}}
 {{- $agent := .Values.queryApi.integrations.sreAgent -}}
 {{- if $agent.url -}}
 {{- trimSuffix "/" $agent.url -}}
+{{- else if include "rush.sreAgentTlsEnabled" $agent -}}
+{{- printf "https://%s:%v" (include "rush.sreAgentTlsHost" .) $agent.service.port -}}
 {{- else if eq .Values.queryApi.config.runtime.environment "production" -}}
 {{- fail "production requires queryApi.integrations.sreAgent.url pointing to a trusted HTTPS endpoint" -}}
 {{- else -}}
 {{- printf "http://%s:%v" (include "rush.sreAgentServiceName" .) $agent.service.port -}}
+{{- end -}}
+{{- end -}}
+
+{{/* "true" when nginx, Vector, and metrics-agent must also listen on IPv6. */}}
+{{- define "rush.ipv6Enabled" -}}
+{{- if dig "networking" "ipv6" "enabled" false .Values.global }}true{{- end -}}
+{{- end -}}
+
+{{/* IPv6 equivalent of a 0.0.0.0/0 egress peer; empty while IPv6 is off. */}}
+{{- define "rush.ipv6ExternalPeer" -}}
+{{- if include "rush.ipv6Enabled" . -}}
+- ipBlock:
+    cidr: "::/0"
+{{- end -}}
+{{- end -}}
+
+{{/* DNS servers outside kube-system, for example a node-local resolver. */}}
+{{- define "rush.dnsEgressPeers" -}}
+{{- range $index, $cidr := (dig "networking" "dnsCidrs" list .Values.global) -}}
+{{- if $index }}{{ "\n" }}{{ end -}}
+- ipBlock:
+    cidr: {{ $cidr | quote }}
 {{- end -}}
 {{- end -}}
 
@@ -339,14 +373,20 @@ successThreshold: {{ $probe.successThreshold }}
   value: "true"
 {{- end }}
 {{- if eq $buffer.backend "object_store" }}
+{{- /* query-api rejects an empty endpoint at startup. Absent means AWS S3. */}}
+{{- with $buffer.objectStore.endpoint }}
 - name: RUSH_BUFFER_S3_ENDPOINT
-  value: {{ $buffer.objectStore.endpoint | quote }}
+  value: {{ . | quote }}
+{{- end }}
 - name: RUSH_BUFFER_S3_BUCKET
   value: {{ $buffer.objectStore.bucket | quote }}
 - name: RUSH_BUFFER_S3_PREFIX
   value: {{ $buffer.objectStore.prefix | quote }}
 - name: RUSH_BUFFER_S3_REGION
   value: {{ $buffer.objectStore.region | quote }}
+{{- /* query-api uses the AWS credential chain only when both key variables are
+absent, so role mode must not render them, not even empty. */}}
+{{- if ne (dig "credentialsMode" "secret" $buffer.objectStore) "role" }}
 - name: RUSH_BUFFER_S3_ACCESS_KEY
   valueFrom:
     secretKeyRef:
@@ -357,6 +397,7 @@ successThreshold: {{ $probe.successThreshold }}
     secretKeyRef:
       name: {{ $buffer.objectStore.credentialsSecret.name }}
       key: {{ $buffer.objectStore.credentialsSecret.secretKeyKey }}
+{{- end }}
 {{- end }}
 {{- end -}}
 
@@ -475,6 +516,59 @@ rushobs-clickhouse-tls
 - name: clickhouse-ca
   mountPath: /etc/rush-clickhouse-ca
   readOnly: true
+{{- end -}}
+{{- end -}}
+
+{{/*
+Extra CA certificates for Query API and its drain worker. SSL_CERT_DIR lists the
+system directory first, so the public roots stay trusted. SSL_CERT_FILE would
+replace them.
+*/}}
+{{- define "rush.caBundle" -}}
+{{- $bundle := .Values.queryApi.caBundle | default dict -}}
+{{- if or $bundle.configMapName $bundle.secretName }}true{{- end -}}
+{{- end -}}
+
+{{- define "rush.caBundleEnv" -}}
+{{- if include "rush.caBundle" . -}}
+- name: SSL_CERT_DIR
+  value: /etc/ssl/certs:/etc/rush-ca-bundle
+{{- end -}}
+{{- end -}}
+
+{{- define "rush.caBundleVolume" -}}
+{{- if include "rush.caBundle" . -}}
+{{- $bundle := .Values.queryApi.caBundle -}}
+- name: ca-bundle
+  {{- if $bundle.configMapName }}
+  configMap:
+    name: {{ $bundle.configMapName | quote }}
+  {{- else }}
+  secret:
+    secretName: {{ $bundle.secretName | quote }}
+  {{- end }}
+    items:
+      - key: {{ $bundle.key | default "ca.crt" | quote }}
+        path: ca.crt
+{{- end -}}
+{{- end -}}
+
+{{- define "rush.caBundleMount" -}}
+{{- if include "rush.caBundle" . -}}
+- name: ca-bundle
+  mountPath: /etc/rush-ca-bundle
+  readOnly: true
+{{- end -}}
+{{- end -}}
+
+{{/*
+"true" when an image tag is a release older than the given version. Digests and
+custom tags do not tell the version, so they pass.
+*/}}
+{{- define "rush.imageOlderThan" -}}
+{{- $tag := default .defaultTag .image.tag -}}
+{{- if and (not .image.digest) (regexMatch "^v?[0-9]+[.][0-9]+[.][0-9]+$" $tag) -}}
+{{- if semverCompare (printf "<%s" .version) $tag }}true{{- end -}}
 {{- end -}}
 {{- end -}}
 

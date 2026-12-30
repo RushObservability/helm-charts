@@ -87,7 +87,7 @@ API pods enqueue objects but do not replay them when the worker is enabled. The
 worker has one replica and uses a `Recreate` rollout so two drainers cannot run
 during an upgrade. Its audit outbox uses a dedicated retained PVC configured by
 `queryApi.drainWorker.auditSpoolPersistence`. Credentials come only from the named
-Secret.
+Secret, unless you select an IAM role.
 
 StatefulSet audit claims are named `audit-spool-<query-api-name>-<ordinal>`.
 Kubernetes retains these claims on scale-down and controller deletion. Pending
@@ -99,6 +99,64 @@ an operator-managed volume migration; Helm cannot update those immutable fields.
 
 The chart rejects multi-replica values that omit these requirements. See [the
 HA example](../examples/rush-ha.yaml).
+
+### S3 access with an IAM role
+
+On EKS, an IAM role replaces the static keys. Set `credentialsMode: role`, leave
+`credentialsSecret.name` empty, and give the drain worker its own ServiceAccount:
+
+```yaml
+queryApi:
+  config:
+    ingest:
+      buffer:
+        backend: object_store
+        objectStore:
+          bucket: rush-ingest-buffer
+          region: us-east-1
+          credentialsMode: role
+  serviceAccount:
+    create: true
+  drainWorker:
+    enabled: true
+    serviceAccount:
+      create: true
+  networkPolicy:
+    allowExternalHttpsEgress: true
+    extraEgress:
+      - to: # EKS Pod Identity agent
+          - ipBlock: { cidr: 169.254.170.23/32 }
+          - ipBlock: { cidr: "fd00:ec2::23/128" }
+        ports:
+          - { protocol: TCP, port: 80 }
+```
+
+Give the role read, write, list, and delete access to two prefixes only: the
+buffer `prefix` (`ingest/` by default) and `exports/`. Export jobs use `exports/`
+in the same bucket. This needs Query API 0.1.21 or newer. The chart rejects the
+`default` ServiceAccount, because other pods in the namespace can use it.
+
+Use EKS Pod Identity where it is available. Create one association for
+`<release>-query-api` and one for `<release>-query-api-drain-worker`. The
+ServiceAccounts need no annotation. Whether the `extraEgress` rule is necessary
+depends on the network plugin.
+
+For IRSA, omit the `extraEgress` rule and annotate both ServiceAccounts:
+
+```yaml
+queryApi:
+  serviceAccount:
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::111122223333:role/rush-buffer
+  drainWorker:
+    serviceAccount:
+      annotations:
+        eks.amazonaws.com/role-arn: arn:aws:iam::111122223333:role/rush-buffer
+```
+
+If the role is missing, the AWS client can try the node role. Block that path:
+keep the network policies on, and set the instance metadata hop limit to 1. EKS
+Auto Mode sets this limit by default.
 
 ## Upgrading existing installations
 

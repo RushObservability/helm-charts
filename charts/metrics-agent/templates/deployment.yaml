@@ -48,7 +48,7 @@ spec:
           image: {{ include "metrics-agent.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
-            - --http-address=:{{ include "metrics-agent.httpPort" . }}
+            - --http-address={{ include "metrics-agent.listenHost" . }}:{{ include "metrics-agent.httpPort" . }}
             - --log-level={{ .Values.controller.logLevel }}
             - --resync-period={{ .Values.controller.resyncPeriod }}
             - --workers={{ .Values.controller.workers }}
@@ -69,7 +69,7 @@ spec:
             - name: METRICS_AGENT_UI_ENABLED
               value: {{ .Values.ui.enabled | quote }}
             - name: METRICS_AGENT_UI_ADDRESS
-              value: {{ default (printf "0.0.0.0:%s" (include "metrics-agent.httpPort" .)) .Values.ui.address | quote }}
+              value: {{ default (printf "%s:%s" (include "metrics-agent.listenHost" . | default "0.0.0.0") (include "metrics-agent.httpPort" .)) .Values.ui.address | quote }}
             - name: METRICS_AGENT_UI_PATH
               value: {{ .Values.ui.path | quote }}
             - name: METRICS_AGENT_EXTRA_LABELS

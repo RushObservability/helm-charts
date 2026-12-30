@@ -1,0 +1,31 @@
+{{- $sreAgent := .Values.rush.queryApi.integrations.sreAgent -}}
+{{- if and $sreAgent.enabled (include "rush.sreAgentTlsEnabled" $sreAgent) (dig "tls" "certManager" "issuerRef" "name" "" $sreAgent) }}
+{{- $certManager := $sreAgent.tls.certManager }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "rush.stackSreTlsSecretName" . }}
+  labels:
+    {{- include "rush.componentLabels" (dict "root" . "component" "sre-agent") | nindent 4 }}
+spec:
+  secretName: {{ include "rush.stackSreTlsSecretName" . }}
+  issuerRef:
+    name: {{ $certManager.issuerRef.name | quote }}
+    kind: {{ $certManager.issuerRef.kind | default "Issuer" | quote }}
+    group: {{ $certManager.issuerRef.group | default "cert-manager.io" | quote }}
+  dnsNames:
+    {{- toYaml ($certManager.dnsNames | default (list (include "rush.sreAgentTlsHost" .))) | nindent 4 }}
+  {{- with $certManager.duration }}
+  duration: {{ . | quote }}
+  {{- end }}
+  {{- with $certManager.renewBefore }}
+  renewBefore: {{ . | quote }}
+  {{- end }}
+  privateKey:
+    # cert-manager before 1.18 reuses the private key for each renewal by default.
+    rotationPolicy: Always
+  usages:
+    - digital signature
+    - key encipherment
+    - server auth
+{{- end }}
