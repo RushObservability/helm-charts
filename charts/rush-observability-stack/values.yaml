@@ -61,7 +61,7 @@ rush:
           annotations: {}
         image:
           repository: ghcr.io/rushobservability/sre-agent
-          tag: "0.2.6"
+          tag: "0.2.7"
           digest: ""
           pullPolicy: IfNotPresent
         replicas: 1
