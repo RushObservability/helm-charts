@@ -1,5 +1,6 @@
 {{- $integrations := .Values.rush.queryApi.integrations -}}
 {{- $sreAgent := $integrations.sreAgent -}}
+{{- $tls := include "rush.sreAgentTlsEnabled" $sreAgent -}}
 {{- if $sreAgent.enabled }}
 apiVersion: apps/v1
 kind: Deployment
@@ -64,6 +65,12 @@ spec:
               {{- else }}
               value: {{ include "rush.stackQueryApiUrl" . | quote }}
               {{- end }}
+            {{- if $tls }}
+            - name: SRE_AGENT_TLS_CERT_FILE
+              value: /var/run/rush-sre-agent-tls/tls.crt
+            - name: SRE_AGENT_TLS_KEY_FILE
+              value: /var/run/rush-sre-agent-tls/tls.key
+            {{- end }}
             {{- if $sreAgent.githubApp.enabled }}
             - name: GITHUB_APP_ID
               value: {{ required "queryApi.integrations.sreAgent.githubApp.appId is required when GitHub App access is enabled" $sreAgent.githubApp.appId | quote }}
@@ -101,50 +108,24 @@ spec:
             {{- toYaml $sreAgent.resources | nindent 12 }}
           securityContext:
             {{- include "rush.hardenedContainerSecurityContext" . | nindent 12 }}
-          {{- if $sreAgent.githubApp.enabled }}
+          {{- with (include "rush.stackSreVolumeMounts" . | trim) }}
           volumeMounts:
-            - name: github-app-private-key
-              mountPath: /var/run/rush-github
-              readOnly: true
-            - name: repository-cache
-              mountPath: /var/run/rush-repositories
-            {{- with (include "rush.extraVolumeMounts" (dict "root" $ "workload" $sreAgent)) }}
             {{- . | nindent 12 }}
-            {{- end }}
-          {{- end }}
-          {{- if and (not $sreAgent.githubApp.enabled) (include "rush.extraVolumeMounts" (dict "root" . "workload" $sreAgent)) }}
-          volumeMounts:
-            {{- include "rush.extraVolumeMounts" (dict "root" . "workload" $sreAgent) | nindent 12 }}
           {{- end }}
           {{- if $sreAgent.probes.startup.enabled }}
           startupProbe:
-            {{- include "rush.httpProbe" (dict "probe" $sreAgent.probes.startup "port" "http") | nindent 12 }}
+            {{- include "rush.stackSreProbe" (dict "probe" $sreAgent.probes.startup "tls" $tls) | nindent 12 }}
           {{- end }}
           {{- if $sreAgent.probes.readiness.enabled }}
           readinessProbe:
-            {{- include "rush.httpProbe" (dict "probe" $sreAgent.probes.readiness "port" "http") | nindent 12 }}
+            {{- include "rush.stackSreProbe" (dict "probe" $sreAgent.probes.readiness "tls" $tls) | nindent 12 }}
           {{- end }}
           {{- if $sreAgent.probes.liveness.enabled }}
           livenessProbe:
-            {{- include "rush.httpProbe" (dict "probe" $sreAgent.probes.liveness "port" "http") | nindent 12 }}
+            {{- include "rush.stackSreProbe" (dict "probe" $sreAgent.probes.liveness "tls" $tls) | nindent 12 }}
           {{- end }}
-      {{- if $sreAgent.githubApp.enabled }}
+      {{- with (include "rush.stackSreVolumes" . | trim) }}
       volumes:
-        - name: github-app-private-key
-          secret:
-            secretName: {{ required "queryApi.integrations.sreAgent.githubApp.privateKeySecret.name is required when GitHub App access is enabled" $sreAgent.githubApp.privateKeySecret.name }}
-            items:
-              - key: {{ $sreAgent.githubApp.privateKeySecret.key }}
-                path: private-key.pem
-                mode: 0440
-        - name: repository-cache
-          emptyDir:
-            sizeLimit: {{ $sreAgent.githubApp.cacheSizeLimit }}
-      {{- end }}
-      {{- with (include "rush.extraVolumes" (dict "root" $ "workload" $sreAgent)) }}
-        {{- if not $sreAgent.githubApp.enabled }}
-      volumes:
-        {{- end }}
         {{- . | nindent 8 }}
       {{- end }}
 {{- end }}

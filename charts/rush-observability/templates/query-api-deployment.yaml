@@ -137,6 +137,11 @@ spec:
             # PromQL staleness/lookback: how long a metric's last value carries forward.
             - name: RUSH_PROM_LOOKBACK_SECS
               value: {{ .Values.queryApi.config.promql.lookbackSecs | quote }}
+            {{- with (dig "llm" "privateAllowlist" list .Values.queryApi.config) }}
+            # Hosts that production LLM providers may reach on a private network.
+            - name: RUSH_LLM_PRIVATE_ALLOWLIST
+              value: {{ join "," . | quote }}
+            {{- end }}
             # Operator-owned group -> tenant -> Kubernetes namespace boundary.
             # Empty/missing tenant entries deny infrastructure reads.
             - name: RUSH_INFRASTRUCTURE_TENANT_NAMESPACES
@@ -234,6 +239,9 @@ spec:
                   name: {{ $bootstrapSecret }}
                   key: sre-agent-internal-token
             {{- end }}
+            {{- with (include "rush.caBundleEnv" .) }}
+            {{- . | nindent 12 }}
+            {{- end }}
             {{- range $key, $val := .Values.queryApi.config.runtime.extraEnv }}
             - name: {{ $key }}
               value: {{ $val | quote }}
@@ -241,6 +249,9 @@ spec:
           {{- include "rush.extraEnvFrom" (dict "root" . "workload" .Values.queryApi) | nindent 10 }}
           volumeMounts:
             {{- with (include "rush.clickhouseCaMount" .) }}
+            {{- . | nindent 12 }}
+            {{- end }}
+            {{- with (include "rush.caBundleMount" .) }}
             {{- . | nindent 12 }}
             {{- end }}
             - name: rush-config
@@ -274,6 +285,9 @@ spec:
           {{- end }}
       volumes:
         {{- with (include "rush.clickhouseCaVolume" .) }}
+        {{- . | nindent 8 }}
+        {{- end }}
+        {{- with (include "rush.caBundleVolume" .) }}
         {{- . | nindent 8 }}
         {{- end }}
         - name: runtime-tmp

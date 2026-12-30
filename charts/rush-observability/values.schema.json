@@ -225,6 +225,21 @@
       "required": ["image"],
       "additionalProperties": true,
       "properties": {
+        "networking": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ipv6": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": { "enabled": { "type": "boolean" } }
+            },
+            "dnsCidrs": {
+              "type": "array",
+              "items": { "type": "string", "pattern": "^[0-9A-Fa-f:.]+/[0-9]{1,3}$" }
+            }
+          }
+        },
         "image": {
           "type": "object",
           "required": ["registry"],
@@ -458,6 +473,13 @@
                 }
               }
             },
+            "llm": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "privateAllowlist": { "type": "array", "items": { "type": "string" } }
+              }
+            },
             "ingest": {
               "type": "object",
               "required": ["limits", "buffer"],
@@ -496,6 +518,7 @@
                         "bucket": { "type": "string" },
                         "prefix": { "type": "string", "minLength": 1 },
                         "region": { "type": "string", "minLength": 1 },
+                        "credentialsMode": { "type": "string", "enum": ["secret", "role"] },
                         "credentialsSecret": {
                           "type": "object",
                           "required": ["name", "accessKeyKey", "secretKeyKey"],
@@ -582,6 +605,32 @@
                 "url": { "type": "string", "pattern": "^$|^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$" },
                 "queryApiUrl": { "type": "string", "pattern": "^$|^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$" },
                 "internalAuthToken": { "type": "string" },
+                "tls": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": { "type": "boolean" },
+                    "existingSecret": { "type": "string", "maxLength": 253, "pattern": "^$|^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$" },
+                    "certManager": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "issuerRef": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "name": { "type": "string", "maxLength": 253, "pattern": "^$|^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$" },
+                            "kind": { "type": "string", "minLength": 1 },
+                            "group": { "type": "string", "minLength": 1 }
+                          }
+                        },
+                        "dnsNames": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+                        "duration": { "type": "string", "pattern": "^$|^([0-9]+(h|m|s))+$" },
+                        "renewBefore": { "type": "string", "pattern": "^$|^([0-9]+(h|m|s))+$" }
+                      }
+                    }
+                  }
+                },
                 "service": {
                   "type": "object",
                   "additionalProperties": true,
@@ -594,6 +643,15 @@
           }
         },
         "image": { "$ref": "#/definitions/image" },
+        "caBundle": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "configMapName": { "type": "string", "maxLength": 253, "pattern": "^$|^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$" },
+            "secretName": { "type": "string", "maxLength": 253, "pattern": "^$|^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$" },
+            "key": { "type": "string", "pattern": "^[a-zA-Z0-9._-]+$" }
+          }
+        },
         "workloadKind": { "type": "string", "enum": ["Deployment", "StatefulSet"] },
         "spoolInit": {
           "type": "object",
@@ -663,10 +721,11 @@
                         "properties": {
                           "backend": { "const": "object_store" },
                           "objectStore": {
-                            "properties": {
-                              "bucket": { "minLength": 1 },
-                              "credentialsSecret": { "properties": { "name": { "minLength": 1 } } }
-                            }
+                            "properties": { "bucket": { "minLength": 1 } },
+                            "anyOf": [
+                              { "required": ["credentialsMode"], "properties": { "credentialsMode": { "const": "role" } } },
+                              { "properties": { "credentialsSecret": { "properties": { "name": { "minLength": 1 } } } } }
+                            ]
                           }
                         }
                       }
@@ -703,10 +762,11 @@
                       "buffer": {
                         "properties": {
                           "objectStore": {
-                            "properties": {
-                              "bucket": { "minLength": 1 },
-                              "credentialsSecret": { "properties": { "name": { "minLength": 1 } } }
-                            }
+                            "properties": { "bucket": { "minLength": 1 } },
+                            "anyOf": [
+                              { "required": ["credentialsMode"], "properties": { "credentialsMode": { "const": "role" } } },
+                              { "properties": { "credentialsSecret": { "properties": { "name": { "minLength": 1 } } } } }
+                            ]
                           }
                         }
                       }

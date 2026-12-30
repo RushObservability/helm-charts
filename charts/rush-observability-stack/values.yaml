@@ -105,6 +105,25 @@ rush:
             failureThreshold: 3
             successThreshold: 1
         internalAuthToken: ""
+        # -- Serve HTTPS from the agent pod. Set existingSecret or
+        # certManager.issuerRef.name. Query API must trust the issuer; set
+        # rush.queryApi.caBundle for a private CA.
+        tls:
+          enabled: false
+          # -- Existing kubernetes.io/tls Secret with tls.crt and tls.key.
+          existingSecret: ""
+          certManager:
+            # -- Existing cert-manager issuer. The chart then creates a
+            # Certificate with a new private key for each renewal.
+            issuerRef:
+              name: ""
+              kind: Issuer # Issuer | ClusterIssuer
+              group: cert-manager.io
+            # -- Empty uses <release>-sre-agent.<namespace>.svc.
+            dnsNames: []
+            # -- Empty uses the cert-manager default. Example: 2160h.
+            duration: ""
+            renewBefore: ""
         env:
           RUST_LOG: sre_agent=info,tower_http=info
         kube:
@@ -206,6 +225,17 @@ global:
     # -- Optional registry mirror for images rendered by the Rush charts.
     # Example: mirror.example.com or mirror.example.com/dockerhub
     registry: ""
+  networking:
+    ipv6:
+      # -- Turn on when pods have IPv6 addresses, for example on EKS IPv6
+      # clusters. nginx, Vector, and metrics-agent then listen on [::] too, and
+      # each allowExternal*Egress and allowSmtpEgress rule also allows ::/0.
+      # The nodes must have IPv6 enabled.
+      enabled: false
+    # -- DNS server addresses to allow in addition to the kube-system namespace.
+    # Set the cluster DNS Service IP when DNS does not run as pods in
+    # kube-system, as on EKS Auto Mode. Example: fd00:100::a/128, 10.0.0.10/32
+    dnsCidrs: []
   scheduling:
     nodeSelector: {}
     tolerations: []

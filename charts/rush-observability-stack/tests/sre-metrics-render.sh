@@ -66,4 +66,16 @@ assert_rejected --set metricsAgent.sreMetrics.enabled=true
 assert_rejected "${enabled[@]}" --set metricsAgent.sreMetrics.tokenSecret.key=sre-agent-internal-token
 assert_rejected "${enabled[@]}" --set rush.queryApi.integrations.sreAgent.service.port=8181
 assert_rejected "${enabled[@]}" --set metricsAgent.sreMetrics.url=http://user:token@health-sre-agent:8081/metrics
+# An agent that serves TLS cannot be scraped on Pod IPs or over HTTP.
+tls=("${enabled[@]}" --set rush.queryApi.integrations.sreAgent.tls.enabled=true
+  --set rush.queryApi.integrations.sreAgent.tls.existingSecret=agent-cert)
+https=(--set metricsAgent.sreMetrics.url=https://agent.example.org/metrics)
+no_discovery=(--set metricsAgent.sreMetrics.discovery.enabled=false)
+assert_rejected "${tls[@]}"
+assert_rejected "${tls[@]}" "${https[@]}"
+assert_rejected "${tls[@]}" "${no_discovery[@]}"
+assert_rejected "${tls[@]}" "${no_discovery[@]}" --set metricsAgent.sreMetrics.url=http://health-sre-agent:8081/metrics
+helm template health "$chart_dir" "${tls[@]}" "${no_discovery[@]}" "${https[@]}" >/dev/null
+helm template health "$chart_dir" "${tls[@]}" --set metricsAgent.enabled=false >/dev/null
+helm template health "$chart_dir" "${tls[@]}" --set metricsAgent.sreMetrics.enabled=false >/dev/null
 echo 'authenticated SRE metrics configuration and network paths render correctly'

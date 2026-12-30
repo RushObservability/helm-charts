@@ -45,7 +45,7 @@ spec:
           {{- end }}
           env:
             - name: RUSH_WORKER_METRICS_ADDR
-              value: {{ ternary (printf "0.0.0.0:%v" .Values.workerMetrics.port) "" .Values.workerMetrics.enabled | quote }}
+              value: {{ ternary (printf "[::]:%v" .Values.workerMetrics.port) "" .Values.workerMetrics.enabled | quote }}
             {{- include "rush.clickhouseWriteEnv" . | nindent 12 }}
             {{- include "rush.clickhouseReadEnv" . | nindent 12 }}
             - name: RUSH_CONFIG

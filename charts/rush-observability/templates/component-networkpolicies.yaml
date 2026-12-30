@@ -26,6 +26,7 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
+        {{- with (include "rush.dnsEgressPeers" .) }}{{ . | nindent 8 }}{{- end }}
       ports:
         - protocol: UDP
           port: 53
@@ -67,6 +68,7 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
+        {{- with (include "rush.dnsEgressPeers" .) }}{{ . | nindent 8 }}{{- end }}
       ports:
         - protocol: UDP
           port: 53
@@ -98,12 +100,14 @@ spec:
     {{- if .Values.anomalyEngine.networkPolicy.allowExternalHttpsEgress }}
     - to:
         - ipBlock: { cidr: 0.0.0.0/0 }
+        {{- with (include "rush.ipv6ExternalPeer" .) }}{{ . | nindent 8 }}{{- end }}
       ports:
         - { protocol: TCP, port: 443 }
     {{- end }}
     {{- if .Values.anomalyEngine.networkPolicy.allowSmtpEgress }}
     - to:
         - ipBlock: { cidr: 0.0.0.0/0 }
+        {{- with (include "rush.ipv6ExternalPeer" .) }}{{ . | nindent 8 }}{{- end }}
       ports:
         - { protocol: TCP, port: 465 }
         - { protocol: TCP, port: 587 }
@@ -111,6 +115,7 @@ spec:
     {{- if and (eq .Values.clickhouse.mode "external") .Values.queryApi.networkPolicy.allowExternalClickHouseEgress }}
     - to:
         - ipBlock: { cidr: 0.0.0.0/0 }
+        {{- with (include "rush.ipv6ExternalPeer" .) }}{{ . | nindent 8 }}{{- end }}
       ports:
         - { protocol: TCP, port: 8123 }
         - { protocol: TCP, port: 8443 }
@@ -166,12 +171,14 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
+        {{- with (include "rush.dnsEgressPeers" .) }}{{ . | nindent 8 }}{{- end }}
       ports:
         - { protocol: UDP, port: 53 }
         - { protocol: TCP, port: 53 }
     {{- if .Values.clickhouseStandalone.networkPolicy.allowExternalHttpsEgress }}
     - to:
         - ipBlock: { cidr: 0.0.0.0/0 }
+        {{- with (include "rush.ipv6ExternalPeer" .) }}{{ . | nindent 8 }}{{- end }}
       ports:
         - { protocol: TCP, port: 443 }
     {{- end }}

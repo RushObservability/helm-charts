@@ -1,6 +1,6 @@
 # rush-observability-stack
 
-![Version: 0.5.16](https://img.shields.io/badge/Version-0.5.16-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.21](https://img.shields.io/badge/AppVersion-0.1.21-informational?style=flat-square)
+![Version: 0.5.17](https://img.shields.io/badge/Version-0.5.17-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.21](https://img.shields.io/badge/AppVersion-0.1.21-informational?style=flat-square)
 
 **Start here.** This is the chart most people want: it installs Rush plus a
 single-node ClickHouse, Kubernetes log collection, an OTLP endpoint, and metric
@@ -50,8 +50,8 @@ Kubernetes: `>=1.27.0-0`
 
 | Repository | Name | Version |
 |------------|------|---------|
-| file://../metrics-agent | metricsAgent(metrics-agent) | 0.1.13 |
-| file://../rush-observability | rush(rush-observability) | 0.6.10 |
+| file://../metrics-agent | metricsAgent(metrics-agent) | 0.1.14 |
+| file://../rush-observability | rush(rush-observability) | 0.6.11 |
 
 ## Values
 
@@ -59,8 +59,10 @@ Kubernetes: `>=1.27.0-0`
 |-----|------|---------|-------------|
 | collectors | object | see values.yaml | Telemetry collection. Hybrid means OTel receives traces and metrics while Vector tails Kubernetes logs. Set mode to none to use external collectors. |
 | collectors.otel.configOverride | string | `""` | Full collector config to use instead of the generated one. Include the health_check extension on 0.0.0.0:13133; the pod probes depend on it. |
-| global | object | `{"extraEnvFrom":[],"extraVolumeMounts":[],"extraVolumes":[],"image":{"registry":""},"imagePullSecrets":[],"podAnnotations":{},"podLabels":{},"priorityClassName":"","runtimeClassName":"","rush":{"ingestApiKeySecret":{"autoGenerate":true,"key":"api-key","name":"","value":""},"queryApi":{"port":8080,"serviceName":""},"queryApiIngressComponents":["otel-collector","vector","metrics-agent"],"stack":{"enabled":true}},"scheduling":{"affinity":{},"nodeSelector":{},"tolerations":[],"topologySpreadConstraints":[]},"serviceAccount":{"annotations":{}}}` | Shared Kubernetes defaults inherited by application and collector workloads. |
+| global | object | `{"extraEnvFrom":[],"extraVolumeMounts":[],"extraVolumes":[],"image":{"registry":""},"imagePullSecrets":[],"networking":{"dnsCidrs":[],"ipv6":{"enabled":false}},"podAnnotations":{},"podLabels":{},"priorityClassName":"","runtimeClassName":"","rush":{"ingestApiKeySecret":{"autoGenerate":true,"key":"api-key","name":"","value":""},"queryApi":{"port":8080,"serviceName":""},"queryApiIngressComponents":["otel-collector","vector","metrics-agent"],"stack":{"enabled":true}},"scheduling":{"affinity":{},"nodeSelector":{},"tolerations":[],"topologySpreadConstraints":[]},"serviceAccount":{"annotations":{}}}` | Shared Kubernetes defaults inherited by application and collector workloads. |
 | global.image.registry | string | `""` | Optional registry mirror for images rendered by the Rush charts. Example: mirror.example.com or mirror.example.com/dockerhub |
+| global.networking.dnsCidrs | list | `[]` | DNS server addresses to allow in addition to the kube-system namespace. Set the cluster DNS Service IP when DNS does not run as pods in kube-system, as on EKS Auto Mode. Example: fd00:100::a/128, 10.0.0.10/32 |
+| global.networking.ipv6.enabled | bool | `false` | Turn on when pods have IPv6 addresses, for example on EKS IPv6 clusters. nginx, Vector, and metrics-agent then listen on [::] too, and each allowExternal*Egress and allowSmtpEgress rule also allows ::/0. The nodes must have IPv6 enabled. |
 | global.rush | object | `{"ingestApiKeySecret":{"autoGenerate":true,"key":"api-key","name":"","value":""},"queryApi":{"port":8080,"serviceName":""},"queryApiIngressComponents":["otel-collector","vector","metrics-agent"],"stack":{"enabled":true}}` | Stack plumbing. Leave stack, ingress component names, and service details unchanged. ingestApiKeySecret may point to an externally managed Secret. |
 | global.rush.ingestApiKeySecret | object | `{"autoGenerate":true,"key":"api-key","name":"","value":""}` | Rush ingest-only API key shared by Query API, OTel Collector, Vector, and metrics-agent. By default Helm generates and registers it automatically. |
 | global.rush.ingestApiKeySecret.autoGenerate | bool | `true` | Generate <release>-ingest on first install and preserve it on upgrades. Set false only for anonymous ingest or when no authenticated add-on is used. |
@@ -74,6 +76,11 @@ Kubernetes: `>=1.27.0-0`
 | rush.queryApi.config.secrets.metricsTokenSecret | object | `{"key":"token","name":""}` | Secret with a dedicated bearer token for Query API /metrics. Use a Query API release with scrape authentication. Never reuse an ingest key. |
 | rush.queryApi.integrations.sreAgent.enabled | bool | `false` | Optional investigation service. Provider credentials remain in Query API; the agent receives only short-lived requests and its internal token. |
 | rush.queryApi.integrations.sreAgent.queryApiUrl | string | `""` | Verified HTTPS endpoint for the agent to call Query API in production. |
+| rush.queryApi.integrations.sreAgent.tls | object | `{"certManager":{"dnsNames":[],"duration":"","issuerRef":{"group":"cert-manager.io","kind":"Issuer","name":""},"renewBefore":""},"enabled":false,"existingSecret":""}` | Serve HTTPS from the agent pod. Set existingSecret or certManager.issuerRef.name. Query API must trust the issuer; set rush.queryApi.caBundle for a private CA. |
+| rush.queryApi.integrations.sreAgent.tls.certManager.dnsNames | list | `[]` | Empty uses <release>-sre-agent.<namespace>.svc. |
+| rush.queryApi.integrations.sreAgent.tls.certManager.duration | string | `""` | Empty uses the cert-manager default. Example: 2160h. |
+| rush.queryApi.integrations.sreAgent.tls.certManager.issuerRef | object | `{"group":"cert-manager.io","kind":"Issuer","name":""}` | Existing cert-manager issuer. The chart then creates a Certificate with a new private key for each renewal. |
+| rush.queryApi.integrations.sreAgent.tls.existingSecret | string | `""` | Existing kubernetes.io/tls Secret with tls.crt and tls.key. |
 | rush.queryApi.integrations.sreAgent.url | string | `""` | Verified HTTPS endpoint for Query API requests to the agent in production. |
 | selfMonitoring.interval | string | `"30s"` |  |
 | selfMonitoring.workerScrapes | bool | `true` | Discover worker /metrics endpoints using the bundled VictoriaMetrics CRD. |

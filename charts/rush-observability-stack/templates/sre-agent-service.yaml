@@ -11,6 +11,9 @@ spec:
     - name: http
       port: {{ .Values.rush.queryApi.integrations.sreAgent.service.port }}
       targetPort: http
+      {{- if include "rush.sreAgentTlsEnabled" .Values.rush.queryApi.integrations.sreAgent }}
+      appProtocol: https
+      {{- end }}
   selector:
     {{- include "rush.selectorLabels" (dict "root" . "component" "sre-agent") | nindent 4 }}
 {{- end }}

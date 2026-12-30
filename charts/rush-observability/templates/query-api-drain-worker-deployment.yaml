@@ -49,7 +49,7 @@ spec:
           {{- end }}
           env:
             - name: RUSH_WORKER_METRICS_ADDR
-              value: {{ ternary (printf "0.0.0.0:%v" .Values.workerMetrics.port) "" .Values.workerMetrics.enabled | quote }}
+              value: {{ ternary (printf "[::]:%v" .Values.workerMetrics.port) "" .Values.workerMetrics.enabled | quote }}
             {{- include "rush.clickhouseWriteEnv" . | nindent 12 }}
             {{- include "rush.clickhouseReadEnv" . | nindent 12 }}
             - name: RUSH_CONFIG
@@ -108,6 +108,9 @@ spec:
                 secretKeyRef:
                   name: {{ $bootstrapSecret }}
                   key: config-encryption-key
+            {{- with (include "rush.caBundleEnv" .) }}
+            {{- . | nindent 12 }}
+            {{- end }}
             {{- range $key, $val := .Values.queryApi.config.runtime.extraEnv }}
             - name: {{ $key }}
               value: {{ $val | quote }}
@@ -115,6 +118,9 @@ spec:
           {{- include "rush.extraEnvFrom" (dict "root" . "workload" .Values.queryApi.drainWorker) | nindent 10 }}
           volumeMounts:
             {{- with (include "rush.clickhouseCaMount" .) }}
+            {{- . | nindent 12 }}
+            {{- end }}
+            {{- with (include "rush.caBundleMount" .) }}
             {{- . | nindent 12 }}
             {{- end }}
             - name: rush-config
@@ -136,6 +142,9 @@ spec:
             {{- include "rush.hardenedContainerSecurityContext" . | nindent 12 }}
       volumes:
         {{- with (include "rush.clickhouseCaVolume" .) }}
+        {{- . | nindent 8 }}
+        {{- end }}
+        {{- with (include "rush.caBundleVolume" .) }}
         {{- . | nindent 8 }}
         {{- end }}
         - name: runtime-tmp

@@ -31,7 +31,7 @@ for filename, port in [('enabled.yaml', 9090), ('custom.yaml', 9191), ('disabled
         volume = next(v['secret'] for v in deployment['spec']['template']['spec']['volumes']
                       if v['name'] == 'clickhouse-ca')
         assert volume['items'] == [{'key': 'ca.crt', 'path': 'ca.crt'}]
-        assert env['RUSH_WORKER_METRICS_ADDR'] == (f'0.0.0.0:{port}' if port else '')
+        assert env['RUSH_WORKER_METRICS_ADDR'] == (f'[::]:{port}' if port else '')
         services = [doc for doc in docs if doc['kind'] == 'Service' and doc['metadata']['labels'].get('app.kubernetes.io/component') == component]
         policies = [doc for doc in docs if doc['kind'] == 'NetworkPolicy' and doc['metadata']['name'].endswith('-metrics') and doc['metadata']['labels'].get('app.kubernetes.io/component') == component]
         if port:

@@ -32,6 +32,17 @@ global:
     # while preserving its path, tag, digest, and pull policy.
     # Example: mirror.example.com or mirror.example.com/dockerhub
     registry: ""
+  networking:
+    ipv6:
+      # -- Turn on when pods have IPv6 addresses, for example on EKS IPv6
+      # clusters. nginx, Vector, and metrics-agent then listen on [::] too, and
+      # each allowExternal*Egress and allowSmtpEgress rule also allows ::/0.
+      # The nodes must have IPv6 enabled.
+      enabled: false
+    # -- DNS server addresses to allow in addition to the kube-system namespace.
+    # Set the cluster DNS Service IP when DNS does not run as pods in
+    # kube-system, as on EKS Auto Mode. Example: fd00:100::a/128, 10.0.0.10/32
+    dnsCidrs: []
   rush:
     # -- Component labels allowed to send telemetry to Query API. The umbrella
     # chart fills this with its enabled add-on component identities.
@@ -367,6 +378,12 @@ queryApi:
       # -- Staleness/lookback window for carrying the last metric value through a
       # range query. Keep it at least as long as the slowest scrape interval.
       lookbackSecs: 300
+    llm:
+      # -- Exact hostnames of LLM providers on a private network. In production,
+      # Query API refuses private addresses for every other host. An entry
+      # cannot contain a scheme, port, path, wildcard, or IP address. Production
+      # still requires HTTPS for these hosts.
+      privateAllowlist: []
     # -- Leave generated secrets blank to create them on first install and preserve
     # them across upgrades. Use existingSecret to bring your own Secret.
     secrets:
@@ -431,8 +448,12 @@ queryApi:
           bucket: ""
           prefix: ingest/
           region: us-east-1
+          # -- secret reads static keys from credentialsSecret. role uses the
+          # AWS credential chain (EKS Pod Identity or IRSA). Query API and the
+          # drain worker then each need a ServiceAccount other than default.
+          credentialsMode: secret # secret | role
           credentialsSecret:
-            name: "" # existing Secret; required for object_store
+            name: "" # existing Secret; required with credentialsMode=secret
             accessKeyKey: access-key
             secretKeyKey: secret-key
   # -- Query API integrations and their access boundaries.
@@ -461,6 +482,10 @@ queryApi:
       enabled: false
       port: 8081
       internalAuthToken: ""
+      tls:
+        # -- The agent serves HTTPS itself. An empty url then becomes
+        # https://<release>-sre-agent.<namespace>.svc:<service.port>.
+        enabled: false
       service:
         port: 8081
       githubApp:
@@ -524,6 +549,15 @@ queryApi:
     tag: "0.1.21"
     digest: "" # sha256:<64 hex chars>; takes precedence over tag
     pullPolicy: IfNotPresent
+  # -- Extra CA certificates that Query API and its drain worker trust for
+  # HTTPS, in addition to the public roots. Restart both after a change.
+  # Anyone who can edit this object controls which servers they trust.
+  caBundle:
+    # -- ConfigMap with the PEM bundle, for example a trust-manager target.
+    configMapName: ""
+    # -- Secret with the PEM bundle. Do not set it together with configMapName.
+    secretName: ""
+    key: ca.crt
   # -- Deployment keeps the existing single-pod claim names. Use StatefulSet for
   # HA: each ordinal owns its audit PVC. See docs/reliability.md before migrating.
   workloadKind: Deployment

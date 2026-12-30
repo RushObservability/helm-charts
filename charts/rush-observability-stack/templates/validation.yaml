@@ -19,6 +19,42 @@
 {{- fail "set metricsAgent.sreMetrics.url when using a custom SRE-agent Service port" -}}
 {{- end -}}
 {{- end -}}
+{{- $sreAgent := .Values.rush.queryApi.integrations.sreAgent -}}
+{{- if and $sreAgent.enabled (include "rush.sreAgentTlsEnabled" $sreAgent) -}}
+{{- $tls := $sreAgent.tls -}}
+{{- /* Values kept by --reuse-values have no certManager block. */ -}}
+{{- $issuerName := dig "certManager" "issuerRef" "name" "" $tls -}}
+{{- $dnsNames := dig "certManager" "dnsNames" list $tls -}}
+{{- if and $tls.existingSecret $issuerName -}}
+{{- fail "set only one of rush.queryApi.integrations.sreAgent.tls.existingSecret and tls.certManager.issuerRef.name" -}}
+{{- end -}}
+{{- if not (or $tls.existingSecret $issuerName) -}}
+{{- fail "rush.queryApi.integrations.sreAgent.tls.enabled requires tls.existingSecret or tls.certManager.issuerRef.name" -}}
+{{- end -}}
+{{- /* query-api verifies the host name, so the default URL needs the default name. */ -}}
+{{- $host := include "rush.sreAgentTlsHost" . -}}
+{{- if and $issuerName $dnsNames (not $sreAgent.url) (not (has $host $dnsNames)) -}}
+{{- fail (printf "rush.queryApi.integrations.sreAgent.tls.certManager.dnsNames must contain %s, or set sreAgent.url to a name that it contains" $host) -}}
+{{- end -}}
+{{- range list "SRE_AGENT_TLS_CERT_FILE" "SRE_AGENT_TLS_KEY_FILE" -}}
+{{- if hasKey ($sreAgent.env | default dict) . -}}
+{{- fail (printf "rush.queryApi.integrations.sreAgent.tls sets %s; remove it from sreAgent.env" .) -}}
+{{- end -}}
+{{- end -}}
+{{- if include "rush.imageOlderThan" (dict "image" $sreAgent.image "defaultTag" .Chart.AppVersion "version" "0.2.6") -}}
+{{- fail "rush.queryApi.integrations.sreAgent.tls.enabled requires SRE agent 0.2.6 or newer; older releases serve plain HTTP" -}}
+{{- end -}}
+{{- /* Replica discovery scrapes Pod IPs, which a certificate cannot cover, and
+metrics-agent trusts only public roots. */ -}}
+{{- if and .Values.metricsAgent.enabled .Values.metricsAgent.sreMetrics.enabled -}}
+{{- if .Values.metricsAgent.sreMetrics.discovery.enabled -}}
+{{- fail "metricsAgent.sreMetrics.discovery.enabled must be false when the SRE agent serves TLS; metrics-agent scrapes Pod IPs over HTTP" -}}
+{{- end -}}
+{{- if not (hasPrefix "https://" (.Values.metricsAgent.sreMetrics.url | default "")) -}}
+{{- fail "metricsAgent.sreMetrics.url must be an https:// URL with a publicly trusted certificate when the SRE agent serves TLS" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- $metricsNeedsKey := and .Values.metricsAgent.enabled .Values.metricsAgent.rushRemoteWrite.enabled (not .Values.metricsAgent.rushRemoteWrite.allowAnonymous) -}}
 {{- $ingestSecretName := include "rush.stackIngestApiKeySecretName" . -}}
 {{- if and .Values.metricsAgent.enabled (not (semverCompare ">=1.27.0-0" .Capabilities.KubeVersion.Version)) -}}

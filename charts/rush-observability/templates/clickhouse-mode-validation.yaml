@@ -103,8 +103,35 @@ without Keeper. External ClickHouse is the operator's responsibility. */ -}}
 {{- end -}}
 {{- if eq .Values.queryApi.config.ingest.buffer.backend "object_store" -}}
 {{- if not .Values.queryApi.config.ingest.buffer.objectStore.bucket -}}{{- fail "queryApi.config.ingest.buffer.objectStore.bucket is required when queryApi.config.ingest.buffer.backend=object_store" -}}{{- end -}}
-{{- if not .Values.queryApi.config.ingest.buffer.objectStore.credentialsSecret.name -}}{{- fail "queryApi.config.ingest.buffer.objectStore.credentialsSecret.name is required when queryApi.config.ingest.buffer.backend=object_store" -}}{{- end -}}
+{{- if eq (dig "credentialsMode" "secret" $buffer.objectStore) "role" -}}
+{{- /* Role mode never falls back silently: a leftover Secret or the shared
+default ServiceAccount means the intended identity is not in use. */ -}}
+{{- if $buffer.objectStore.credentialsSecret.name -}}{{- fail "queryApi.config.ingest.buffer.objectStore.credentialsSecret.name must be empty when credentialsMode=role" -}}{{- end -}}
+{{- if include "rush.imageOlderThan" (dict "image" $image "defaultTag" .Chart.AppVersion "version" "0.1.21") -}}{{- fail "queryApi.config.ingest.buffer.objectStore.credentialsMode=role requires Query API 0.1.21 or newer" -}}{{- end -}}
+{{- if eq (include "rush.serviceAccountName" (dict "root" . "workload" .Values.queryApi "component" "query-api")) "default" -}}{{- fail "credentialsMode=role requires a dedicated Query API ServiceAccount; set queryApi.serviceAccount.create=true or queryApi.serviceAccount.name" -}}{{- end -}}
+{{- if and .Values.queryApi.drainWorker.enabled (eq (include "rush.serviceAccountName" (dict "root" . "workload" .Values.queryApi.drainWorker "component" "query-api-drain-worker")) "default") -}}{{- fail "credentialsMode=role requires a dedicated drain worker ServiceAccount; set queryApi.drainWorker.serviceAccount.create=true or queryApi.drainWorker.serviceAccount.name" -}}{{- end -}}
+{{- else if not $buffer.objectStore.credentialsSecret.name -}}
+{{- fail "queryApi.config.ingest.buffer.objectStore.credentialsSecret.name is required when queryApi.config.ingest.buffer.backend=object_store" -}}
+{{- end -}}
 {{- if and .Values.queryApi.networkPolicy.enabled (not .Values.queryApi.networkPolicy.allowExternalHttpsEgress) (empty .Values.queryApi.networkPolicy.extraEgress) -}}{{- fail "object-store buffering with queryApi.networkPolicy.enabled requires allowExternalHttpsEgress=true or an explicit queryApi.networkPolicy.extraEgress rule" -}}{{- end -}}
+{{- end -}}
+{{- with .Values.queryApi.caBundle -}}
+{{- if and .configMapName .secretName -}}{{- fail "set only one of queryApi.caBundle.configMapName and queryApi.caBundle.secretName" -}}{{- end -}}
+{{- end -}}
+{{- if and (include "rush.caBundle" .) (hasKey .Values.queryApi.config.runtime.extraEnv "SSL_CERT_DIR") -}}
+{{- fail "queryApi.caBundle sets SSL_CERT_DIR; remove SSL_CERT_DIR from queryApi.config.runtime.extraEnv" -}}
+{{- end -}}
+{{- /* query-api ignores entries that are not hostnames. Report the position, not
+the entry: a pasted URL can contain a credential. */ -}}
+{{- with (dig "llm" "privateAllowlist" list .Values.queryApi.config) -}}
+{{- range $index, $entry := . -}}
+{{- if or (not (regexMatch "^[A-Za-z0-9_-]+([.][A-Za-z0-9_-]+)*[.]?$" $entry)) (regexMatch "(^|[.])(0[xX][0-9A-Fa-f]*|[0-9]+)[.]?$" $entry) -}}
+{{- fail (printf "queryApi.config.llm.privateAllowlist[%d] must be an exact hostname without a scheme, port, path, wildcard, or IP address" $index) -}}
+{{- end -}}
+{{- end -}}
+{{- if include "rush.imageOlderThan" (dict "image" $image "defaultTag" $.Chart.AppVersion "version" "0.1.21") -}}
+{{- fail "queryApi.config.llm.privateAllowlist requires Query API 0.1.21 or newer; older releases ignore it" -}}
+{{- end -}}
 {{- end -}}
 {{- if .Values.queryApi.ingress.enabled -}}
 {{- if not .Values.queryApi.ingress.frontend.enabled -}}{{- fail "queryApi.ingress.enabled=true requires queryApi.ingress.frontend.enabled=true; the frontend is the canonical browser and SSO origin" -}}{{- end -}}

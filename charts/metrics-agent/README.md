@@ -1,6 +1,6 @@
 # metrics-agent
 
-![Version: 0.1.13](https://img.shields.io/badge/Version-0.1.13-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.6](https://img.shields.io/badge/AppVersion-0.1.6-informational?style=flat-square)
+![Version: 0.1.14](https://img.shields.io/badge/Version-0.1.14-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.6](https://img.shields.io/badge/AppVersion-0.1.6-informational?style=flat-square)
 
 Cluster-wide metric collection from Prometheus and VictoriaMetrics CRDs.
 
@@ -40,8 +40,9 @@ Kubernetes: `>=1.27.0-0`
 | env | list | `[]` | Additional non-secret environment variables for the metrics-agent container. |
 | extraLabels | object | `{}` | Labels added to every Prometheus remote-write series. These values override same-named labels supplied by a scrape target so the deployment label remains consistent across workload and metrics-agent self-metrics. |
 | fullnameOverride | string | `""` |  |
-| global | object | `{"image":{"registry":""},"rush":{"ingestApiKeySecret":{"autoGenerate":false,"key":"api-key","name":"","value":""},"queryApi":{"port":8080,"serviceName":""},"stack":{"enabled":false}}}` | Populated by rush-observability-stack. Standalone installs leave this disabled and must continue to set rushRemoteWrite.url and bearerTokenSecret explicitly. |
+| global | object | `{"image":{"registry":""},"networking":{"ipv6":{"enabled":false}},"rush":{"ingestApiKeySecret":{"autoGenerate":false,"key":"api-key","name":"","value":""},"queryApi":{"port":8080,"serviceName":""},"stack":{"enabled":false}}}` | Populated by rush-observability-stack. Standalone installs leave this disabled and must continue to set rushRemoteWrite.url and bearerTokenSecret explicitly. |
 | global.image.registry | string | `""` | Optional registry mirror supplied directly or by the stack chart. |
+| global.networking.ipv6.enabled | bool | `false` | Listen on [::] instead of 0.0.0.0. Turn this on when pods have IPv6 addresses. The node must have IPv6 enabled. |
 | hostIPC | bool | `false` |  |
 | hostNetwork | bool | `false` | Explicitly disable host namespace sharing and service-link environment injection. The agent only needs network access to the Kubernetes API and its configured scrape/remote-write endpoints. |
 | hostPID | bool | `false` |  |
@@ -116,7 +117,7 @@ Kubernetes: `>=1.27.0-0`
 | terminationGracePeriodSeconds | int | `30` |  |
 | tolerations | list | `[]` |  |
 | topologySpreadConstraints | list | `[]` |  |
-| ui.address | string | `""` | Empty binds the UI to all interfaces on the selected HTTP port. |
+| ui.address | string | `""` | Empty binds the UI to all interfaces on the selected HTTP port. Leave it empty with global.networking.ipv6.enabled=true, so that both listener settings use the same address. |
 | ui.enabled | bool | `true` | The embedded UI is enabled by default and is served through the existing metrics-agent HTTP Service. |
 | ui.path | string | `"/ui/"` |  |
 | ui.port | string | `""` | Empty uses service.port. Set this only when the UI/server should listen on a different port; the chart will expose that port through the Service. |

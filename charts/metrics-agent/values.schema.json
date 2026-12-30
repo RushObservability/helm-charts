@@ -2,6 +2,26 @@
   "$schema": "https://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
+    "global": {
+      "type": "object",
+      "properties": {
+        "networking": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ipv6": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": { "enabled": { "type": "boolean" } }
+            },
+            "dnsCidrs": {
+              "type": "array",
+              "items": { "type": "string", "pattern": "^[0-9A-Fa-f:.]+/[0-9]{1,3}$" }
+            }
+          }
+        }
+      }
+    },
     "scrape": {
       "type": "object",
       "properties": {

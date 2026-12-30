@@ -15,6 +15,11 @@ global:
   image:
     # -- Optional registry mirror supplied directly or by the stack chart.
     registry: ""
+  networking:
+    ipv6:
+      # -- Listen on [::] instead of 0.0.0.0. Turn this on when pods have IPv6
+      # addresses. The node must have IPv6 enabled.
+      enabled: false
   rush:
     stack:
       enabled: false
@@ -135,7 +140,9 @@ ui:
   # -- Empty uses service.port. Set this only when the UI/server should listen on
   # a different port; the chart will expose that port through the Service.
   port: ""
-  # -- Empty binds the UI to all interfaces on the selected HTTP port.
+  # -- Empty binds the UI to all interfaces on the selected HTTP port. Leave it
+  # empty with global.networking.ipv6.enabled=true, so that both listener
+  # settings use the same address.
   address: ""
 
 status:
