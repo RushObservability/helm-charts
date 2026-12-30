@@ -23,7 +23,7 @@ x-demo-profiling: &demo-profiling
 
 services:
   clickhouse-tls-init:
-    image: clickhouse/clickhouse-server:26.12.10.4
+    image: clickhouse/clickhouse-server:26.11.6.4
     user: "0:0"
     entrypoint: ["/bin/sh", "/usr/local/bin/clickhouse-tls-init.sh"]
     network_mode: none
@@ -34,7 +34,7 @@ services:
     restart: "no"
 
   clickhouse:
-    image: clickhouse/clickhouse-server:26.12.10.4
+    image: clickhouse/clickhouse-server:26.11.6.4
     depends_on:
       clickhouse-tls-init:
         condition: service_completed_successfully

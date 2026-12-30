@@ -194,7 +194,9 @@ clickhouse:
     # @default -- see values.yaml
     image:
       repository: clickhouse/clickhouse-server
-      tag: "26.12.10.4"
+      # Newer patches, such as 26.11.35.6 and 26.12.10.4, reject a migration of
+      # Query API 0.1.21, so the API cannot start.
+      tag: "26.11.6.4"
       pullPolicy: IfNotPresent
     # -- Bound ClickHouse memory, in both operator and standalone mode. With NO limit the server sizes max_server_memory_usage to
     # ~90% of the whole node and the cgroup working-set grows unbounded. A hard limit caps
@@ -278,7 +280,9 @@ clickhouse:
       size: 10Gi
   image:
     repository: clickhouse/clickhouse-server
-    tag: "26.12.10.4"
+    # Newer patches, such as 26.11.35.6 and 26.12.10.4, reject a migration of
+    # Query API 0.1.21, so the API cannot start.
+    tag: "26.11.6.4"
     digest: ""
     pullPolicy: IfNotPresent
   service:
