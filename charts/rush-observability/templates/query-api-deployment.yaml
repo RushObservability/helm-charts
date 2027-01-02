@@ -157,6 +157,10 @@ spec:
             {{- if $integrations.kubernetes.enabled }}
             - name: KUBERNETES_ENABLED
               value: "true"
+            {{- with $integrations.kubernetes.clusterName }}
+            - name: RUSH_KUBERNETES_CLUSTER_NAME
+              value: {{ . | quote }}
+            {{- end }}
             - name: KUBERNETES_CLUSTER_WIDE
               value: {{ $integrations.kubernetes.clusterWide | quote }}
             {{- end }}

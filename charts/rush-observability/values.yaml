@@ -474,6 +474,9 @@ queryApi:
       namespace: flux-system # namespace containing Flux resources
     kubernetes:
       enabled: false # enable the read-only Kubernetes resource browser
+      # Set to the k8s.cluster.name reported by server spans to enable 30-day
+      # Deployment history for the tenant namespaces granted above.
+      clusterName: ""
       namespaces: []
       clusterWide: false # explicit opt-in; still never grants Secrets
     cloudwatch:
