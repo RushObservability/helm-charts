@@ -1,9 +1,9 @@
 dependencies:
 - name: rush-observability
   repository: file://../rush-observability
-  version: 0.6.12
+  version: 0.6.13
 - name: metrics-agent
   repository: file://../metrics-agent
   version: 0.1.14
-digest: sha256:a0f66bbc39631be66717f4173206d230ac391d8944d01095de4b57a0cc8de14f
-generated: "2026-12-30T10:41:38.268587-08:00"
+digest: sha256:1600717e9e34ac5b20c3d40e0f67dd0fd23e794ba088d2029169119556adb077
+generated: "2027-01-02T10:02:24.564024-08:00"
